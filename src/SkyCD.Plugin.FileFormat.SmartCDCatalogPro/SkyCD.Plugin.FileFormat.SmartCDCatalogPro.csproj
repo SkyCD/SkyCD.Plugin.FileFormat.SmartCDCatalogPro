@@ -12,9 +12,9 @@
         <AssemblyTitle>Smart CD Catalog PRO</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.0</Version>
+        <Version>0.1.1</Version>
         <PackageId>SkyCD.Plugin.FileFormat.SmartCDCatalogPro</PackageId>
-        <Description>Import Smart CD Catalog PRO catalogs (.scdc). Original application https://www.smartcdcatalog.com/</Description>
+        <Description>Import Smart CD Catalog PRO catalogs (.scdc).</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseFile>LICENSE</PackageLicenseFile>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.SmartCDCatalogPro</PackageProjectUrl>
