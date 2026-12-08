@@ -14,7 +14,7 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Tests;
 
 public sealed class SmartCdCatalogProReaderTests
 {
-    private readonly SmartCdCatalogProPlugin plugin = new();
+    private readonly SmartCdCatalogProPlugin plugin = new(TestTemporaryFiles.Instance);
 
     [Fact]
     public async Task ReadAsync_MapsMediaRootsAndHierarchy()

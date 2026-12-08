@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.IO;
 using System.Threading;
@@ -16,7 +17,7 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 /// catalogs are renamed Jet 4 databases; content detection requires both the Jet
 /// signature and the expected application schema.
 /// </summary>
-public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles) : IFileFormatPluginCapability, IContentAwareFileFormatCapability
 {
     private const long MaxDatabaseBytes = 2L * 1024 * 1024 * 1024;
 
@@ -55,7 +56,7 @@ public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, ICont
             }
 
             using var temporary = TemporaryDatabase.CopyFrom(
-                stream, ".scdc", MaxDatabaseBytes, LimitExceeded);
+                    temporaryFiles,                 stream, ".scdc", MaxDatabaseBytes, LimitExceeded);
             return SmartCdCatalogProReader.HasExpectedSchemaAsync(temporary.Path, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
@@ -81,7 +82,7 @@ public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, ICont
         {
             request.Progress?.Report(5);
             using var temporary = await TemporaryDatabase.CopyFromAsync(
-                    request.Source, ".scdc", MaxDatabaseBytes, LimitExceeded, cancellationToken: cancellationToken)
+                    temporaryFiles,                     request.Source, ".scdc", MaxDatabaseBytes, LimitExceeded, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 

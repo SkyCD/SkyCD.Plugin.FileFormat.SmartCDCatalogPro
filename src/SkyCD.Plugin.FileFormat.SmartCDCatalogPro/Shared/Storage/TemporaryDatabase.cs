@@ -2,70 +2,42 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Storage;
 
-/// <summary>
-/// Owns a uniquely named database file in the temporary directory (or a caller-chosen directory)
-/// and removes it together with any SQLite <c>-wal</c>, <c>-shm</c> and <c>-journal</c> sidecars when
-/// disposed. Names are derived from a GUID instead of <see cref="Path.GetTempFileName"/>, so a killed
-/// process never leaves an empty placeholder behind.
-/// </summary>
-internal sealed class TemporaryDatabase : IDisposable, IAsyncDisposable
+internal static class TemporaryDatabase
 {
     private const int CopyBufferSize = 81920;
-    private static readonly string[] SidecarSuffixes = ["-wal", "-shm", "-journal"];
-    private static readonly string[] CopiedSidecarSuffixes = ["-wal", "-shm"];
-
-    private TemporaryDatabase(string path)
-    {
-        Path = path;
-    }
-
-    /// <summary>Full path reserved for this database. The file only exists once a caller creates it.</summary>
-    public string Path { get; }
-
-    /// <summary>
-    /// Reserves a unique, unused path. The caller is responsible for creating the file, for example
-    /// with a database library that needs a path rather than a stream.
-    /// </summary>
-    public static TemporaryDatabase CreateNew(string extension, string? directory = null)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(extension);
-        var root = string.IsNullOrWhiteSpace(directory) ? System.IO.Path.GetTempPath() : directory;
-        var suffix = extension.StartsWith('.') ? extension : "." + extension;
-        return new TemporaryDatabase(System.IO.Path.Combine(root, $"skycd-database-{Guid.NewGuid():N}{suffix}"));
-    }
 
     /// <summary>
     /// Snapshots <paramref name="source"/> into a new temporary file. When the stream length is known
     /// it is checked before copying and, in every case, the copied byte count is bounded while the data
     /// streams; exceeding <paramref name="maxBytes"/> throws the exception produced by
-    /// <paramref name="limitExceeded"/>. A known <paramref name="sidecarSourcePath"/> contributes
-    /// <c>-wal</c>/<c>-shm</c> files on a best-effort basis. Any partial file is removed when the copy fails.
+    /// <paramref name="limitExceeded"/>. Any partial file is removed when the copy fails.
     /// </summary>
-    public static TemporaryDatabase CopyFrom(
+    public static IPluginTemporaryFileLease CopyFrom(
+        IPluginTemporaryFileService temporaryFiles,
         Stream source,
         string extension,
         long maxBytes = long.MaxValue,
         Func<long, Exception>? limitExceeded = null,
-        string? sidecarSourcePath = null,
         CancellationToken cancellationToken = default) =>
-        CopyFromAsync(source, extension, maxBytes, limitExceeded, sidecarSourcePath, cancellationToken)
+        CopyFromAsync(temporaryFiles, source, extension, maxBytes, limitExceeded, cancellationToken)
             .GetAwaiter()
             .GetResult();
 
     /// <inheritdoc cref="CopyFrom"/>
-    public static async Task<TemporaryDatabase> CopyFromAsync(
+    public static async Task<IPluginTemporaryFileLease> CopyFromAsync(
+        IPluginTemporaryFileService temporaryFiles,
         Stream source,
         string extension,
         long maxBytes = long.MaxValue,
         Func<long, Exception>? limitExceeded = null,
-        string? sidecarSourcePath = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var database = CreateNew(extension);
+        var database = temporaryFiles.Create("catalog" + extension);
         try
         {
             if (source.CanSeek && source.Length - source.Position > maxBytes)
@@ -102,7 +74,6 @@ internal sealed class TemporaryDatabase : IDisposable, IAsyncDisposable
                 }
             }
 
-            database.CopySidecars(sidecarSourcePath);
             return database;
         }
         catch
@@ -112,64 +83,7 @@ internal sealed class TemporaryDatabase : IDisposable, IAsyncDisposable
         }
     }
 
-    public void Dispose()
-    {
-        foreach (var suffix in SidecarSuffixes)
-        {
-            DeleteQuietly(Path + suffix);
-        }
-
-        DeleteQuietly(Path);
-    }
-
-    public ValueTask DisposeAsync()
-    {
-        Dispose();
-        return ValueTask.CompletedTask;
-    }
-
-    private void CopySidecars(string? sidecarSourcePath)
-    {
-        if (string.IsNullOrWhiteSpace(sidecarSourcePath))
-        {
-            return;
-        }
-
-        foreach (var suffix in CopiedSidecarSuffixes)
-        {
-            try
-            {
-                var sidecar = sidecarSourcePath + suffix;
-                if (File.Exists(sidecar))
-                {
-                    File.Copy(sidecar, Path + suffix, overwrite: true);
-                }
-            }
-            catch (IOException)
-            {
-                // Best effort: the main file alone still yields a consistent older snapshot.
-            }
-        }
-    }
-
     private static Exception LimitException(long maxBytes, Func<long, Exception>? limitExceeded) =>
         limitExceeded?.Invoke(maxBytes)
         ?? new IOException($"The temporary database exceeds the {maxBytes} byte limit.");
-
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-    }
 }
