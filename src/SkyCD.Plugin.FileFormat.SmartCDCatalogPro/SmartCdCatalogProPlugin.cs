@@ -3,11 +3,11 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Services;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Import;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Parsing;
-using SkyCD.Plugin.Storage;
 
 namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 
@@ -16,8 +16,9 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 /// catalogs are renamed Jet 4 databases; content detection requires both the Jet
 /// signature and the expected application schema.
 /// </summary>
-public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles) : IFileFormatPluginCapability, IContentAwareFileFormatCapability
 {
+    private const string DatabaseFileName = "catalog.scdc";
     private const long MaxDatabaseBytes = 2L * 1024 * 1024 * 1024;
 
     public FileFormatDescriptor SupportedFormat =>
@@ -54,9 +55,9 @@ public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, ICont
                 return false;
             }
 
-            using var temporary = TemporaryDatabase.CopyFrom(
-                stream, ".scdc", MaxDatabaseBytes, LimitExceeded);
-            return SmartCdCatalogProReader.HasExpectedSchemaAsync(temporary.Path, CancellationToken.None)
+            using var workspace = temporaryFiles.CreateDirectory();
+            CopyCatalogAsync(stream, workspace, CancellationToken.None).GetAwaiter().GetResult();
+            return SmartCdCatalogProReader.HasExpectedSchemaAsync(workspace.GetFilePath(DatabaseFileName), CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
         }
@@ -80,13 +81,13 @@ public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, ICont
         try
         {
             request.Progress?.Report(5);
-            using var temporary = await TemporaryDatabase.CopyFromAsync(
-                    request.Source, ".scdc", MaxDatabaseBytes, LimitExceeded, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+            using var workspace = temporaryFiles.CreateDirectory();
+            await CopyCatalogAsync(request.Source, workspace, cancellationToken).ConfigureAwait(false);
+            var databasePath = workspace.GetFilePath(DatabaseFileName);
             cancellationToken.ThrowIfCancellationRequested();
 
             using (var headerStream = new FileStream(
-                       temporary.Path,
+                       databasePath,
                        FileMode.Open,
                        FileAccess.Read,
                        FileShare.Read))
@@ -94,7 +95,7 @@ public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, ICont
                 SmartCdCatalogProRecognizer.ThrowIfInvalidHeader(headerStream);
             }
 
-            var snapshot = await SmartCdCatalogProReader.ReadAsync(temporary.Path, request.Progress, cancellationToken)
+            var snapshot = await SmartCdCatalogProReader.ReadAsync(databasePath, request.Progress, cancellationToken)
                 .ConfigureAwait(false);
             var rows = SmartCdCatalogProHierarchyBuilder.Build(
                 snapshot,
@@ -134,7 +135,30 @@ public sealed class SmartCdCatalogProPlugin : IFileFormatPluginCapability, ICont
         });
     }
 
-    private static Exception LimitExceeded(long maxBytes) =>
-        new SmartCdCatalogProInvalidFormatException(
-            $"the database exceeds the supported {maxBytes} byte limit");
+    private static async Task CopyCatalogAsync(
+        Stream source, IPluginTemporaryDirectoryLease workspace, CancellationToken cancellationToken)
+    {
+        if (source.CanSeek && source.Length - source.Position > MaxDatabaseBytes)
+        {
+            throw LimitExceeded();
+        }
+
+        await using var target = workspace.CreateFile(DatabaseFileName);
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
+        {
+            total += read;
+            if (total > MaxDatabaseBytes)
+            {
+                throw LimitExceeded();
+            }
+
+            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static SmartCdCatalogProInvalidFormatException LimitExceeded() =>
+        new($"the database exceeds the supported {MaxDatabaseBytes} byte limit");
 }
