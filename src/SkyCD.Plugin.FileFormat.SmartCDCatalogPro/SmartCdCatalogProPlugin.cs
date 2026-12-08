@@ -56,7 +56,7 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
             }
 
             using var temporary = TemporaryDatabase.CopyFrom(
-                    temporaryFiles,                 stream, ".scdc", MaxDatabaseBytes, LimitExceeded);
+                    temporaryFiles, stream, ".scdc", MaxDatabaseBytes, LimitExceeded);
             return SmartCdCatalogProReader.HasExpectedSchemaAsync(temporary.Path, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
@@ -82,7 +82,7 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
         {
             request.Progress?.Report(5);
             using var temporary = await TemporaryDatabase.CopyFromAsync(
-                    temporaryFiles,                     request.Source, ".scdc", MaxDatabaseBytes, LimitExceeded, cancellationToken: cancellationToken)
+                    temporaryFiles, request.Source, ".scdc", MaxDatabaseBytes, LimitExceeded, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
