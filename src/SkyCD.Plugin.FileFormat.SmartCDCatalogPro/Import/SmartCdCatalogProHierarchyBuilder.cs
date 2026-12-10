@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -345,9 +346,9 @@ internal static class SmartCdCatalogProHierarchyBuilder
         AddDouble(properties, "TotalSize", cd.GetDouble("TotalSize"), diagnostics, $"CD {cdId} TotalSize");
         AddDouble(properties, "Capacity", cd.GetDouble("Capacity"), diagnostics, $"CD {cdId} Capacity");
         AddDouble(properties, "FreeSpace", cd.GetDouble("FreeSpace"), diagnostics, $"CD {cdId} FreeSpace");
-        AddDate(properties, "CreationTime", cd.GetDateTime("CreationTime"));
-        AddDate(properties, "LastAccessTime", cd.GetDateTime("LastAccessTime"));
-        AddDate(properties, "LastWriteTime", cd.GetDateTime("LastWriteTime"));
+        AddDate(properties, KnownPropertyKeys.CreationTime, cd.GetDateTime("CreationTime"));
+        AddDate(properties, KnownPropertyKeys.LastAccessTime, cd.GetDateTime("LastAccessTime"));
+        AddDate(properties, KnownPropertyKeys.LastWriteTime, cd.GetDateTime("LastWriteTime"));
         AddDate(properties, "ScanDate", cd.GetDateTime("DateScan"));
         AddBool(properties, "ReadOnly", cd.GetBoolean("ReadOnly"));
         AddBool(properties, "Archive", cd.GetBoolean("Archive"));
@@ -438,9 +439,9 @@ internal static class SmartCdCatalogProHierarchyBuilder
         AddString(properties, "Comments", row.GetString("Comment"));
         AddString(properties, "Description", row.GetString("Description"));
         AddString(properties, "Extension", row.GetString("Ext"));
-        AddDate(properties, "DateCreated", row.GetDateTime("CreationTime"));
-        AddDate(properties, "LastAccessTime", row.GetDateTime("LastAccessTime"));
-        AddDate(properties, "DateModified", row.GetDateTime("LastWriteTime"));
+        AddDate(properties, KnownPropertyKeys.CreationTime, row.GetDateTime("CreationTime"));
+        AddDate(properties, KnownPropertyKeys.LastAccessTime, row.GetDateTime("LastAccessTime"));
+        AddDate(properties, KnownPropertyKeys.LastWriteTime, row.GetDateTime("LastWriteTime"));
         AddBool(properties, "ReadOnly", row.GetBoolean("ReadOnly"));
         AddBool(properties, "Archive", row.GetBoolean("Archive"));
         AddBool(properties, "Hidden", row.GetBoolean("Hidden"));
