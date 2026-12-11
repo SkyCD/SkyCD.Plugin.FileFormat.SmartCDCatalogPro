@@ -1,3 +1,5 @@
+using System.Linq;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
@@ -257,19 +259,7 @@ internal static class SmartCdCatalogProFixture
         string path, CancellationToken cancellationToken = default)
     {
         var result = plugin.ReadAsync(path, cancellationToken);
-        var rows = new List<Dictionary<string, object?>>();
-        await foreach (var record in result.Records.WithCancellation(cancellationToken))
-        {
-            rows.Add(new Dictionary<string, object?>
-            {
-                ["nodeId"] = record.Id,
-                ["parentId"] = record.ParentId,
-                ["kind"] = record.Kind.ToString().ToLowerInvariant(),
-                ["name"] = record.Name,
-                ["sizeBytes"] = record.Size.ToString(CultureInfo.InvariantCulture),
-                ["properties"] = record.Properties
-            });
-        }
+        var rows = await result.Records.ToListAsync(cancellationToken);
         return new SmartCdCatalogProReportDocument(rows, (SmartCdCatalogProImportSummary)result.Metadata["importSummary"]!);
     }
 

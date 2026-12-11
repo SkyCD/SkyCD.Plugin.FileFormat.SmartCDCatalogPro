@@ -123,23 +123,21 @@ internal static class SmartCdCatalogProReader
         {
             throw;
         }
-        catch (JetAccessDeniedException)
+        catch (JetAccessDeniedException exception)
         {
-            throw new SmartCdCatalogProInvalidFormatException(
-                "the fixed Jet database password was rejected");
+            throw new SmartCdCatalogProRejectedPasswordException(exception);
         }
-        catch (JetNotSupportedException)
+        catch (JetNotSupportedException exception)
         {
-            throw new SmartCdCatalogProInvalidFormatException(
-                "the database uses an unsupported Jet or encryption format");
+            throw new SmartCdCatalogProUnsupportedJetFormatException(exception);
         }
-        catch (JetCorruptDataException)
+        catch (JetCorruptDataException exception)
         {
-            throw new SmartCdCatalogProCorruptCatalogException("the Jet header or catalog pages are damaged");
+            throw new SmartCdCatalogProDamagedJetDatabaseException(exception);
         }
-        catch (IOException)
+        catch (IOException exception)
         {
-            throw new SmartCdCatalogProCorruptCatalogException("the database could not be read");
+            throw new SmartCdCatalogProDatabaseReadException(exception);
         }
     }
 
@@ -166,8 +164,7 @@ internal static class SmartCdCatalogProReader
         {
             if (!tables.TryGetValue(table, out var actualTable))
             {
-                throw new SmartCdCatalogProUnsupportedSchemaException(
-                    $"the required '{table}' table is missing");
+                throw new SmartCdCatalogProRequiredTableMissingException(table);
             }
 
             IReadOnlyList<string> columns;
@@ -189,8 +186,7 @@ internal static class SmartCdCatalogProReader
             {
                 if (!columnSet.Contains(requiredColumn))
                 {
-                    throw new SmartCdCatalogProUnsupportedSchemaException(
-                        $"the required '{actualTable}.{requiredColumn}' column is missing");
+                    throw new SmartCdCatalogProRequiredColumnMissingException(actualTable, requiredColumn);
                 }
             }
 
@@ -257,8 +253,7 @@ internal static class SmartCdCatalogProReader
                 cancellationToken.ThrowIfCancellationRequested();
                 if (rows.Count >= maxRows)
                 {
-                    throw new SmartCdCatalogProCorruptCatalogException(
-                        $"the '{table}' table exceeds the supported {maxRows} row limit");
+                    throw new SmartCdCatalogProRowLimitException(table, maxRows);
                 }
 
                 rows.Add(new SmartCdRow(table, columns, values));
@@ -281,16 +276,11 @@ internal static class SmartCdCatalogProReader
         SmartCdCatalogProCorruptCatalogException or
         SmartCdCatalogProUnsupportedSchemaException or
         SmartCdCatalogProInvalidFormatException => exception,
-        JetCorruptDataException => new SmartCdCatalogProCorruptCatalogException(
-            $"damaged catalog pages ({exception.Message})"),
-        JetAccessDeniedException => new SmartCdCatalogProInvalidFormatException(
-            "the fixed Jet database password was rejected"),
-        JetObjectNotFoundException => new SmartCdCatalogProUnsupportedSchemaException(
-            $"a referenced table is missing ({exception.Message})"),
-        IOException => new SmartCdCatalogProCorruptCatalogException(
-            $"the database could not be read ({exception.Message})"),
-        _ => new SmartCdCatalogProCorruptCatalogException(
-            $"the database could not be read ({exception.Message})")
+        JetCorruptDataException => new SmartCdCatalogProDamagedJetDatabaseException(exception),
+        JetAccessDeniedException => new SmartCdCatalogProRejectedPasswordException(exception),
+        JetNotSupportedException => new SmartCdCatalogProUnsupportedJetFormatException(exception),
+        JetObjectNotFoundException => new SmartCdCatalogProReferencedTableMissingException(exception),
+        _ => new SmartCdCatalogProDatabaseReadException(exception)
     };
 
     private sealed record CatalogSchema(

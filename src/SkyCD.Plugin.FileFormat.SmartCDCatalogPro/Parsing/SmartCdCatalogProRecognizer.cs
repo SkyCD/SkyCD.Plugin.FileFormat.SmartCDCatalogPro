@@ -62,8 +62,7 @@ public static class SmartCdCatalogProRecognizer
     {
         if (!HasJet4Signature(stream))
         {
-            throw new SmartCdCatalogProInvalidFormatException(
-                "the file does not start with the Jet 4 database signature");
+            throw new SmartCdCatalogProInvalidJetHeaderException();
         }
     }
 

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
@@ -106,13 +105,7 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
         foreach (var row in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return new CatalogRecord((string)row["nodeId"]!, (string)row["name"]!,
-                Enum.Parse<CatalogRecordKind>((string)row["kind"]!, ignoreCase: true))
-            {
-                ParentId = row["parentId"] as string,
-                Size = long.Parse((string)row["sizeBytes"]!, CultureInfo.InvariantCulture),
-                Properties = (Dictionary<string, object?>)row["properties"]!
-            };
+            yield return row;
         }
 
         metadata["importSummary"] = summary;
@@ -123,7 +116,7 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
     {
         if (source.CanSeek && source.Length - source.Position > MaxDatabaseBytes)
         {
-            throw LimitExceeded();
+            throw new SmartCdCatalogProFileLimitException(MaxDatabaseBytes);
         }
 
         await using var target = workspace.CreateFile(DatabaseFileName);
@@ -135,13 +128,10 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
             total += read;
             if (total > MaxDatabaseBytes)
             {
-                throw LimitExceeded();
+                throw new SmartCdCatalogProFileLimitException(MaxDatabaseBytes);
             }
 
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
         }
     }
-
-    private static SmartCdCatalogProInvalidFormatException LimitExceeded() =>
-        new($"the database exceeds the supported {MaxDatabaseBytes} byte limit");
 }
