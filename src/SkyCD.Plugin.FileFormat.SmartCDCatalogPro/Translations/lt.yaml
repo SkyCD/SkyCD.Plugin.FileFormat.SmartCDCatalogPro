@@ -1,0 +1,26 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        smart_cd_catalog_pro:
+          exceptions:
+            smart_cd_catalog_pro_classification_cycle_exception: "Katalogo kategorijų hierarchijoje yra ciklas."
+            smart_cd_catalog_pro_cross_media_path_exception: "Katalogo įrašas susieja skirtingų laikmenų kelius."
+            smart_cd_catalog_pro_damaged_jet_database_exception: "Katalogo duomenų bazė pažeista."
+            smart_cd_catalog_pro_database_read_exception: "Nepavyko nuskaityti katalogo duomenų bazės."
+            smart_cd_catalog_pro_duplicate_id_exception: "Kataloge yra pasikartojantis įrašo ID."
+            smart_cd_catalog_pro_file_limit_exception: "Pasirinktas failas viršija palaikomą dydžio ribą."
+            smart_cd_catalog_pro_file_owns_folder_path_exception: "Failo įrašas kataloge nurodo aplanko kelią."
+            smart_cd_catalog_pro_folder_cycle_exception: "Katalogo aplankų hierarchijoje yra ciklas."
+            smart_cd_catalog_pro_invalid_csv_exception: "Pasirinktas failas nėra tinkama „Smart CD Catalog PRO“ CSV ataskaita."
+            smart_cd_catalog_pro_invalid_integer_exception: "Trūksta būtino katalogo lauko arba jame nėra sveikojo skaičiaus."
+            smart_cd_catalog_pro_invalid_jet_header_exception: "Pasirinktame faile nėra palaikomos „Smart CD Catalog PRO“ duomenų bazės antraštės."
+            smart_cd_catalog_pro_missing_media_root_exception: "Katalogo kelias nurodo trūkstamą laikmenos įrašą."
+            smart_cd_catalog_pro_missing_path_exception: "Katalogo įrašas nurodo trūkstamą kelią."
+            smart_cd_catalog_pro_multiple_path_owners_exception: "Tas pats katalogo kelias priskirtas keliems aplankams."
+            smart_cd_catalog_pro_referenced_table_missing_exception: "Kataloge trūksta nurodytos duomenų bazės lentelės."
+            smart_cd_catalog_pro_rejected_password_exception: "Katalogo duomenų bazė atmetė numatytą slaptažodį."
+            smart_cd_catalog_pro_required_column_missing_exception: "Kataloge trūksta būtino duomenų bazės stulpelio."
+            smart_cd_catalog_pro_required_table_missing_exception: "Kataloge trūksta būtinos duomenų bazės lentelės."
+            smart_cd_catalog_pro_row_limit_exception: "Katalogo lentelė viršija palaikomą eilučių skaičiaus ribą."
+            smart_cd_catalog_pro_unsupported_jet_format_exception: "Kataloge naudojamas nepalaikomas duomenų bazės arba šifravimo formatas."

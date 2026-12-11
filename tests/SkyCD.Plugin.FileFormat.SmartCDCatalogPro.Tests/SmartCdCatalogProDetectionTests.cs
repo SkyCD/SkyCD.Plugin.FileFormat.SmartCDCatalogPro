@@ -9,7 +9,7 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Tests;
 
 public sealed class SmartCdCatalogProDetectionTests
 {
-    private readonly SmartCdCatalogProPlugin plugin = new(TestTemporaryFiles.Instance);
+    private readonly SmartCdCatalogProPlugin plugin = new(TestTemporaryFiles.Instance, new RecordingTranslationRegistry());
 
     [Fact]
     public async Task CanHandleContent_WithCatalog_ReturnsTrue()
