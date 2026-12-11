@@ -1,0 +1,3 @@
+# Preserve genuine application output byte-for-byte, including the report's line endings.
+tests/*/Fixtures/catalog.scdc binary
+tests/*/Fixtures/skycd-export.csv binary

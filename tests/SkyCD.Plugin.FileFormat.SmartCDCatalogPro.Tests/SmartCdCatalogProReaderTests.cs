@@ -217,6 +217,21 @@ public sealed class SmartCdCatalogProReaderTests
     }
 
     [Fact]
+    public async Task ReadAsync_WithFileOwningNonArchivePath_RejectsCatalog()
+    {
+        using var stream = await CreateWithAdditionalElementAsync(
+            ("ID", 2000),
+            ("IDPATH", 100),
+            ("IDPATHSELF", 101),
+            ("ElementName", "not-an-archive.txt"),
+            ("IsFolder", false), ("IsRenamed", false), ("ReadOnly", false), ("Archive", false),
+            ("Hidden", false), ("System", false), ("Compressed", false), ("IsAudio", false));
+
+        await Assert.ThrowsAsync<SmartCdCatalogProFileOwnsFolderPathException>(() =>
+            SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+    }
+
+    [Fact]
     public async Task ReadAsync_WithDuplicateIds_RejectsCatalog()
     {
         using var stream = await SmartCdCatalogProFixture.CreateAsync(
