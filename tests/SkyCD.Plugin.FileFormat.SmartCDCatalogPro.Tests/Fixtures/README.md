@@ -33,30 +33,24 @@
 
 ### The CSV report
 
-- **Semicolon-delimited**, every field double-quoted, no BOM, UTF-8. Column header row is:
+- **Semicolon-delimited**, every field double-quoted, no BOM, Windows-1252. Column header row is:
   `"Name";"Size";"Type";"Modified";"Path"`
-- The file is **not** a bare table. It opens with a per-disk header block of 10 `Key: Value` lines
-  followed by one blank line, then the column header, then 14,743 data rows:
+- The file is **not** a bare table. It opens with a per-disk header block consisting of the disk marker and nine metadata lines,
+  followed by one blank line, then the column header, then 14,742 data rows:
   `"DISK"`, `Category: Others`, `Name: Disk S:`, `Label: `, `Disk ID: 1`, `Disk #: `,
   `Disk type: Hard disk`, `Folders: 159`, `Files: 4,861`, `Data size: 850,530 KB`.
   A naive CSV parse treats line 0 as the header and produces one garbage column.
 - Sizes are **human-formatted with thousands separators inside quoted fields**
   (`"26,974 KB"`, `"850,530 KB"`), so a numeric parser must strip both the unit and the comma.
 - Dates are US-format with no leading zeros: `12/11/2026 7:06 AM`.
-- The demo replaces data with the literal string `UNREGISTERED VERSION`. This is the important
-  part: it censors **two different columns**, unpredictably per row.
-  - 2,465 rows have the `Name` field replaced
-  - 4,499 rows have the `Size` field replaced
-  - 421 rows have both replaced
-  - 6,193 of 14,743 data rows are affected overall (≈42%)
-  Both folder rows and file rows are censored, so the damage is not confined to one record type.
-  Any importer for this format needs an explicit policy for the sentinel: skip, keep as unknown, or
-  reject the file. Silently treating it as a name would poison the catalog.
+- The demo replaced values with `UNREGISTERED VERSION` in 2,465 names, 2,426 sizes, and
+  2,477 types. There are 6,193 distinct affected rows because a row may have more than one
+  censored field.
 
 ## Archive hierarchy
 
 The native catalog records 4,861 physical files and 159 physical folders on the mapped drive.
 It also records 9,722 archive members. An archive file can own a path flagged `IsArchive` through
 `Elements.IDPATHSELF`. The plugin preserves these links, and the tests check both the physical
-entries and recorded archive members. The CSV confirms that the native reader rejects the report
-format even when its filename ends in `.scdc`. Report import is tracked in SkyCD/SkyCD#2808.
+entries and recorded archive members. The native reader rejects the CSV even when its filename ends in `.scdc`. The dedicated CSV
+reader recognizes the report and imports 2,804 entries whose name, type, and lineage are known.

@@ -14,7 +14,7 @@
     <PropertyGroup>
         <Version>0.1.4</Version>
         <PackageId>SkyCD.Plugin.FileFormat.SmartCDCatalogPro</PackageId>
-        <Description>Import Smart CD Catalog PRO catalogs (.scdc).</Description>
+        <Description>Import Smart CD Catalog PRO catalogs (.scdc) and reports (.csv).</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.SmartCDCatalogPro</PackageProjectUrl>
