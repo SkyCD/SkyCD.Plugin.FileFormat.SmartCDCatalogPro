@@ -2,7 +2,10 @@ using System;
 
 namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
 
-public sealed class SmartCdCatalogProInvalidFormatException(string reason)
-    : InvalidOperationException($"Not a Smart CD Catalog PRO .scdc catalog: {reason}")
+public abstract class SmartCdCatalogProInvalidFormatException : InvalidOperationException
 {
+    protected SmartCdCatalogProInvalidFormatException(string reason, Exception? innerException = null)
+        : base($"Not a Smart CD Catalog PRO .scdc catalog: {reason}", innerException)
+    {
+    }
 }

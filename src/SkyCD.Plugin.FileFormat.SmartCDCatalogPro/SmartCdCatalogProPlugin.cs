@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.IO;
 using System.Threading;
@@ -16,7 +19,7 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 /// catalogs are renamed Jet 4 databases; content detection requires both the Jet
 /// signature and the expected application schema.
 /// </summary>
-public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles) : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles) : IFileReader, IContentAwareFileFormatCapability
 {
     private const string DatabaseFileName = "catalog.scdc";
     private const long MaxDatabaseBytes = 2L * 1024 * 1024 * 1024;
@@ -74,65 +77,38 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(
-        FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            request.Progress?.Report(5);
-            using var workspace = temporaryFiles.CreateDirectory();
-            await CopyCatalogAsync(request.Source, workspace, cancellationToken).ConfigureAwait(false);
-            var databasePath = workspace.GetFilePath(DatabaseFileName);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            using (var headerStream = new FileStream(
-                       databasePath,
-                       FileMode.Open,
-                       FileAccess.Read,
-                       FileShare.Read))
-            {
-                SmartCdCatalogProRecognizer.ThrowIfInvalidHeader(headerStream);
-            }
-
-            var snapshot = await SmartCdCatalogProReader.ReadAsync(databasePath, request.Progress, cancellationToken)
-                .ConfigureAwait(false);
-            var rows = SmartCdCatalogProHierarchyBuilder.Build(
-                snapshot,
-                request.Progress,
-                cancellationToken,
-                out var summary);
-
-            request.Progress?.Report(100);
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = new SmartCdCatalogProReportDocument(rows, summary)
-            };
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata);
     }
 
-    public Task<FileFormatWriteResult> WriteAsync(
-        FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
+    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string path,
+        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        return Task.FromResult(new FileFormatWriteResult
+        cancellationToken.ThrowIfCancellationRequested();
+        using var workspace = temporaryFiles.CreateDirectory();
+        await using (var source = File.OpenRead(path))
         {
-            Success = false,
-            Error = "Smart CD Catalog PRO import is read-only."
-        });
+            await CopyCatalogAsync(source, workspace, cancellationToken).ConfigureAwait(false);
+        }
+
+        var databasePath = workspace.GetFilePath(DatabaseFileName);
+        using (var headerStream = File.OpenRead(databasePath))
+        {
+            SmartCdCatalogProRecognizer.ThrowIfInvalidHeader(headerStream);
+        }
+
+        var snapshot = await SmartCdCatalogProReader.ReadAsync(databasePath, null, cancellationToken)
+            .ConfigureAwait(false);
+        var rows = SmartCdCatalogProHierarchyBuilder.Build(snapshot, null, cancellationToken, out var summary);
+        foreach (var row in rows)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return row;
+        }
+
+        metadata["importSummary"] = summary;
     }
 
     private static async Task CopyCatalogAsync(
@@ -140,7 +116,7 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
     {
         if (source.CanSeek && source.Length - source.Position > MaxDatabaseBytes)
         {
-            throw LimitExceeded();
+            throw new SmartCdCatalogProFileLimitException(MaxDatabaseBytes);
         }
 
         await using var target = workspace.CreateFile(DatabaseFileName);
@@ -152,13 +128,10 @@ public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporar
             total += read;
             if (total > MaxDatabaseBytes)
             {
-                throw LimitExceeded();
+                throw new SmartCdCatalogProFileLimitException(MaxDatabaseBytes);
             }
 
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
         }
     }
-
-    private static SmartCdCatalogProInvalidFormatException LimitExceeded() =>
-        new($"the database exceeds the supported {MaxDatabaseBytes} byte limit");
 }

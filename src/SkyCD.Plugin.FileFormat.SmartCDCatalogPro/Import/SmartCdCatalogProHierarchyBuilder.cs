@@ -1,3 +1,6 @@
+using System.IO;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,7 +21,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
     private const string SourceTableCds = "CDs";
     private const string SourceTableElements = "Elements";
 
-    public static IReadOnlyList<Dictionary<string, object?>> Build(
+    public static IReadOnlyList<CatalogRecord> Build(
         SmartCdCatalogProSnapshot snapshot,
         IProgress<int>? progress,
         CancellationToken cancellationToken,
@@ -44,7 +47,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(75);
 
-        var rows = new List<Dictionary<string, object?>>(cds.Count + elements.Count);
+        var rows = new List<CatalogRecord>(cds.Count + elements.Count);
         foreach (var (cdId, cd) in cds.OrderBy(pair => pair.Key))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -110,7 +113,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             var id = RequireInt32(row, "IDCD");
             if (!cds.TryAdd(id, row))
             {
-                throw new SmartCdCatalogProCorruptCatalogException($"duplicate CDs.IDCD value {id}");
+                throw new SmartCdCatalogProDuplicateIdException("CDs", "IDCD", id);
             }
         }
 
@@ -128,8 +131,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             var cdId = RequireInt32(row, "IDCD");
             if (!cds.ContainsKey(cdId))
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"Paths.IDPATH {id} belongs to missing media root {cdId}");
+                throw new SmartCdCatalogProMissingMediaRootException(id, cdId);
             }
 
             var path = new PathInfo(
@@ -140,7 +142,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
             if (!paths.TryAdd(id, path))
             {
-                throw new SmartCdCatalogProCorruptCatalogException($"duplicate Paths.IDPATH value {id}");
+                throw new SmartCdCatalogProDuplicateIdException("Paths", "IDPATH", id);
             }
         }
 
@@ -158,22 +160,19 @@ internal static class SmartCdCatalogProHierarchyBuilder
             var pathId = RequireInt32(row, "IDPATH");
             if (!paths.ContainsKey(pathId))
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"Elements.ID {id} references missing path {pathId}");
+                throw new SmartCdCatalogProMissingPathException(id, "IDPATH", pathId);
             }
 
             var isFolder = row.GetBoolean("IsFolder") ?? false;
             var pathSelf = row.GetInt32("IDPATHSELF");
             if (pathSelf is not null && !isFolder)
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"Elements.ID {id} is a file but declares a child path");
+                throw new SmartCdCatalogProFileOwnsFolderPathException(id);
             }
 
             if (pathSelf is not null && !paths.ContainsKey(pathSelf.Value))
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"Elements.ID {id} references missing child path {pathSelf.Value}");
+                throw new SmartCdCatalogProMissingPathException(id, "IDPATHSELF", pathSelf.Value);
             }
 
             var element = new ElementInfo(
@@ -186,7 +185,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
             if (!elements.TryAdd(id, element))
             {
-                throw new SmartCdCatalogProCorruptCatalogException($"duplicate Elements.ID value {id}");
+                throw new SmartCdCatalogProDuplicateIdException("Elements", "ID", id);
             }
         }
 
@@ -209,14 +208,12 @@ internal static class SmartCdCatalogProHierarchyBuilder
             var containingPath = paths[element.PathId];
             if (childPath.CdId != containingPath.CdId)
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"Elements.ID {element.Id} links paths from different media roots");
+                throw new SmartCdCatalogProCrossMediaPathException(element.Id);
             }
 
             if (!ownerByPath.TryAdd(childPathId, element.Id))
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"path {childPathId} is claimed by more than one folder");
+                throw new SmartCdCatalogProMultiplePathOwnersException(childPathId);
             }
         }
 
@@ -236,8 +233,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             {
                 if (state == 1)
                 {
-                    throw new SmartCdCatalogProCorruptCatalogException(
-                        $"folder/path hierarchy contains a cycle at Elements.ID {folderElementId}");
+                    throw new SmartCdCatalogProFolderCycleException(folderElementId);
                 }
 
                 return;
@@ -250,8 +246,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             {
                 if (parentFolderId == folderElementId)
                 {
-                    throw new SmartCdCatalogProCorruptCatalogException(
-                        $"folder/path hierarchy contains a cycle at Elements.ID {folderElementId}");
+                    throw new SmartCdCatalogProFolderCycleException(folderElementId);
                 }
 
                 Visit(parentFolderId);
@@ -281,7 +276,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
             if (!nodes.TryAdd(id, node))
             {
-                throw new SmartCdCatalogProCorruptCatalogException($"duplicate {table}.ID value {id}");
+                throw new SmartCdCatalogProDuplicateIdException(table, "ID", id);
             }
         }
 
@@ -311,7 +306,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         return loans;
     }
 
-    private static Dictionary<string, object?> BuildMediaRootRow(
+    private static CatalogRecord BuildMediaRootRow(
         int cdId,
         SmartCdRow cd,
         IReadOnlyDictionary<int, ClassificationNode> categories,
@@ -333,27 +328,27 @@ internal static class SmartCdCatalogProHierarchyBuilder
             ["SourceId"] = cdId
         };
 
-        AddString(properties, "VolumeLabel", cd.GetString("Label"));
-        AddString(properties, "FileSystem", cd.GetString("FileSystem"));
-        AddString(properties, "DriveType", cd.GetString("DriveType"));
+        AddString(properties, KnownPropertyKeys.VolumeLabel, cd.GetString("Label"));
+        AddString(properties, KnownPropertyKeys.DriveFormat, cd.GetString("FileSystem"));
+        AddString(properties, KnownPropertyKeys.DriveType, cd.GetString("DriveType"));
         AddString(properties, "SerialNumber", cd.GetString("SN"));
         AddString(properties, "ComputerName", cd.GetString("ComputerName"));
-        AddString(properties, "DriveFolder", cd.GetString("Drive_Folder"));
+        var driveFolder = cd.GetString("Drive_Folder");
+        if (driveFolder is not null)
+        {
+            AddString(properties, IsFullSourcePath(driveFolder) ? KnownPropertyKeys.FullName : "DriveFolder", driveFolder);
+        }
         AddString(properties, "FolderName", cd.GetString("FolderName"));
-        AddString(properties, "Comments", cd.GetString("Comment"));
-        AddString(properties, "Description", cd.GetString("Description"));
-        AddDouble(properties, "TotalSize", cd.GetDouble("TotalSize"), diagnostics, $"CD {cdId} TotalSize");
-        AddDouble(properties, "Capacity", cd.GetDouble("Capacity"), diagnostics, $"CD {cdId} Capacity");
-        AddDouble(properties, "FreeSpace", cd.GetDouble("FreeSpace"), diagnostics, $"CD {cdId} FreeSpace");
-        AddDate(properties, "CreationTime", cd.GetDateTime("CreationTime"));
-        AddDate(properties, "LastAccessTime", cd.GetDateTime("LastAccessTime"));
-        AddDate(properties, "LastWriteTime", cd.GetDateTime("LastWriteTime"));
+        AddString(properties, KnownPropertyKeys.Comment, cd.GetString("Comment"));
+        AddString(properties, KnownPropertyKeys.Description, cd.GetString("Description"));
+        AddDouble(properties, "indexed_size", cd.GetDouble("TotalSize"), diagnostics, $"CD {cdId} TotalSize");
+        AddDouble(properties, KnownPropertyKeys.TotalSize, cd.GetDouble("Capacity"), diagnostics, $"CD {cdId} Capacity");
+        AddDouble(properties, KnownPropertyKeys.TotalFreeSpace, cd.GetDouble("FreeSpace"), diagnostics, $"CD {cdId} FreeSpace");
+        AddDate(properties, KnownPropertyKeys.CreationTime, cd.GetDateTime("CreationTime"));
+        AddDate(properties, KnownPropertyKeys.LastAccessTime, cd.GetDateTime("LastAccessTime"));
+        AddDate(properties, KnownPropertyKeys.LastWriteTime, cd.GetDateTime("LastWriteTime"));
         AddDate(properties, "ScanDate", cd.GetDateTime("DateScan"));
-        AddBool(properties, "ReadOnly", cd.GetBoolean("ReadOnly"));
-        AddBool(properties, "Archive", cd.GetBoolean("Archive"));
-        AddBool(properties, "Hidden", cd.GetBoolean("Hidden"));
-        AddBool(properties, "System", cd.GetBoolean("System"));
-        AddBool(properties, "Compressed", cd.GetBoolean("Compressed"));
+        AddAttributes(properties, cd);
         AddBool(properties, "IsFolder", cd.GetBoolean("IsFolder"));
         AddBool(properties, "IsAudio", cd.GetBoolean("IsAudio"));
         AddInt(properties, "CachedFileCount", cd.GetInt32("ContainsOfFiles"));
@@ -391,16 +386,13 @@ internal static class SmartCdCatalogProHierarchyBuilder
             properties["AccessModeReadOnlyPasswordSet"] = accessMode.HasReadOnlyPassword;
         }
 
-        return NodeRow(
-            MediaNodeId(cdId),
-            parentId: null,
-            kind: "media",
-            name,
-            sizeBytes: 0,
-            properties);
+        return new CatalogRecord(MediaNodeId(cdId), name, CatalogRecordKind.Media)
+        {
+            Properties = properties
+        };
     }
 
-    private static Dictionary<string, object?> BuildElementRow(
+    private static CatalogRecord BuildElementRow(
         ElementInfo element,
         PathInfo containingPath,
         string parentId,
@@ -414,7 +406,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             ? realName!
             : FirstNonBlank(element.Name, realName, $"Element {element.Id}")!;
 
-        var kind = element.IsFolder ? "folder" : "file";
+        var kind = element.IsFolder ? CatalogRecordKind.Folder : CatalogRecordKind.File;
         var size = element.IsFolder ? 0 : NormalizeSize(row.GetDouble("ElementSize"), element.Id, diagnostics);
         var sourcePath = CombineSourcePath(containingPath.Path, displayName);
 
@@ -423,7 +415,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             ["SourceTable"] = SourceTableElements,
             ["SourceId"] = element.Id,
             ["SourcePathId"] = element.PathId,
-            ["SourcePath"] = sourcePath,
+            [!containingPath.IsArchive && IsFullSourcePath(sourcePath) ? KnownPropertyKeys.FullName : "SourcePath"] = sourcePath,
             ["ElementName"] = element.Name ?? string.Empty,
             ["IsRenamed"] = isRenamed,
             ["IsFolder"] = element.IsFolder,
@@ -435,20 +427,16 @@ internal static class SmartCdCatalogProHierarchyBuilder
             properties["RealName"] = realName;
         }
 
-        AddString(properties, "Comments", row.GetString("Comment"));
-        AddString(properties, "Description", row.GetString("Description"));
+        AddString(properties, KnownPropertyKeys.Comment, row.GetString("Comment"));
+        AddString(properties, KnownPropertyKeys.Description, row.GetString("Description"));
         AddString(properties, "Extension", row.GetString("Ext"));
-        AddDate(properties, "DateCreated", row.GetDateTime("CreationTime"));
-        AddDate(properties, "LastAccessTime", row.GetDateTime("LastAccessTime"));
-        AddDate(properties, "DateModified", row.GetDateTime("LastWriteTime"));
-        AddBool(properties, "ReadOnly", row.GetBoolean("ReadOnly"));
-        AddBool(properties, "Archive", row.GetBoolean("Archive"));
-        AddBool(properties, "Hidden", row.GetBoolean("Hidden"));
-        AddBool(properties, "System", row.GetBoolean("System"));
-        AddBool(properties, "Compressed", row.GetBoolean("Compressed"));
+        AddDate(properties, KnownPropertyKeys.CreationTime, row.GetDateTime("CreationTime"));
+        AddDate(properties, KnownPropertyKeys.LastAccessTime, row.GetDateTime("LastAccessTime"));
+        AddDate(properties, KnownPropertyKeys.LastWriteTime, row.GetDateTime("LastWriteTime"));
+        AddAttributes(properties, row);
         AddBool(properties, "IsAudio", row.GetBoolean("IsAudio"));
-        AddShort(properties, "TrackNumber", row.GetInt16("TrackN"));
-        AddDuration(properties, "Duration", row.GetDateTime("Duration"));
+        AddShort(properties, KnownPropertyKeys.TrackNumber, row.GetInt16("TrackN"));
+        AddDuration(properties, KnownPropertyKeys.Duration, row.GetDateTime("Duration"));
         AddSize(properties, "UnpackedSize", row.GetDouble("UnpackedSize"), element.Id, "UnpackedSize", diagnostics);
         AddInt(properties, "ScannedArchives", row.GetInt32("ScannedArchives"));
         AddInt(properties, "CachedFileCount", row.GetInt32("ContainsOfFiles"));
@@ -456,30 +444,51 @@ internal static class SmartCdCatalogProHierarchyBuilder
         AddInt(properties, "CachedFileCountSelf", row.GetInt32("ContainsOfFilesSelf"));
         AddInt(properties, "CachedFolderCountSelf", row.GetInt32("ContainsOfFoldersSelf"));
 
-        return NodeRow(
+        return new CatalogRecord(
             element.IsFolder ? FolderNodeId(cdId, element.Id) : FileNodeId(cdId, element.Id),
-            parentId,
-            kind,
-            displayName,
-            size,
-            properties);
+            displayName, kind)
+        {
+            ParentId = parentId,
+            Size = size,
+            Properties = properties
+        };
     }
 
-    private static Dictionary<string, object?> NodeRow(
-        string nodeId,
-        string? parentId,
-        string kind,
-        string name,
-        long sizeBytes,
-        Dictionary<string, object?> properties) => new(StringComparer.OrdinalIgnoreCase)
+    private static readonly (string Column, FileAttributes Flag)[] AttributeColumns =
+    [
+        ("ReadOnly", FileAttributes.ReadOnly),
+        ("Archive", FileAttributes.Archive),
+        ("Hidden", FileAttributes.Hidden),
+        ("System", FileAttributes.System),
+        ("Compressed", FileAttributes.Compressed)
+    ];
+
+    private static void AddAttributes(Dictionary<string, object?> properties, SmartCdRow row)
+    {
+        var present = false;
+        FileAttributes flags = 0;
+        foreach (var (column, flag) in AttributeColumns)
         {
-            ["nodeId"] = nodeId,
-            ["parentId"] = parentId,
-            ["kind"] = kind,
-            ["name"] = name,
-            ["sizeBytes"] = sizeBytes.ToString(CultureInfo.InvariantCulture),
-            ["properties"] = properties
-        };
+            if (row.GetBoolean(column) is { } enabled)
+            {
+                present = true;
+                if (enabled)
+                {
+                    flags |= flag;
+                }
+            }
+        }
+
+        if (row.GetBoolean("IsFolder") == true)
+        {
+            flags |= FileAttributes.Directory;
+        }
+
+        if (present || flags != 0)
+        {
+            properties[KnownPropertyKeys.Attributes] = (flags == 0 ? FileAttributes.Normal : flags).ToString();
+        }
+    }
 
     private static void AddClassification(
         Dictionary<string, object?> properties,
@@ -522,8 +531,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         {
             if (!visited.Add(current.Id))
             {
-                throw new SmartCdCatalogProCorruptCatalogException(
-                    $"classification hierarchy contains a cycle at ID {current.Id}");
+                throw new SmartCdCatalogProClassificationCycleException(current.Id);
             }
 
             if (!string.IsNullOrWhiteSpace(current.Name))
@@ -657,18 +665,21 @@ internal static class SmartCdCatalogProHierarchyBuilder
             return;
         }
 
-        var duration = TimeSpan.FromTicks(value.Value.TimeOfDay.Ticks);
-        properties[key] = duration.ToString("c", CultureInfo.InvariantCulture);
+        properties[key] = value.Value.TimeOfDay.TotalSeconds;
     }
 
     private static int RequireInt32(SmartCdRow row, string column) => RequireInt32(row, row.TableName, column);
 
     private static int RequireInt32(SmartCdRow row, string table, string column) =>
-        row.GetInt32(column) ?? throw new SmartCdCatalogProCorruptCatalogException(
-            $"{table}.{column} contains a missing or non-integer value");
+        row.GetInt32(column) ?? throw new SmartCdCatalogProInvalidIntegerException(table, column);
 
     private static string? FirstNonBlank(params string?[] candidates) =>
         candidates.FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate))?.Trim();
+
+    private static bool IsFullSourcePath(string path) =>
+        Path.IsPathFullyQualified(path) ||
+        path.StartsWith(@"\\", StringComparison.Ordinal) ||
+        (path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/');
 
     private static string CombineSourcePath(string? basePath, string name)
     {

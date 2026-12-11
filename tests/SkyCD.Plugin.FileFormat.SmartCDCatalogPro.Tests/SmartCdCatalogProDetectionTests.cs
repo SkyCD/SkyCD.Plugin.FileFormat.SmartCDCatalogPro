@@ -87,16 +87,9 @@ public sealed class SmartCdCatalogProDetectionTests
     }
 
     [Fact]
-    public async Task WriteAsync_IsReadOnly()
+    public void PluginExposesOnlyAReader()
     {
-        var result = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "smart-cd-catalog-pro-scdc",
-            Target = new MemoryStream(),
-            Payload = new object()
-        });
-
-        Assert.False(result.Success);
-        Assert.Contains("read-only", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.IsAssignableFrom<IFileReader>(plugin);
+        Assert.IsNotAssignableFrom<IFileWriter>(plugin);
     }
 }

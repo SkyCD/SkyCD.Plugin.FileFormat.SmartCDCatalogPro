@@ -31,9 +31,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.37, 3.0.0-alpha.37]",
-        "resolved": "3.0.0-alpha.37",
-        "contentHash": "i7FSnLSzXD+cHmO64jP0SP8cTL5sL1zhnOGfEasdDlrPktA1Oi+Zit4WNbxHLyRfchgFLuqf4C7Fuosyacuhfw=="
+        "requested": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
+        "resolved": "3.0.0-alpha.63",
+        "contentHash": "fMl7PozpDq2iVyfJet3F1agN6p8BJBj9W4sq/ZNqJ+OrpCg2o8DpeVLIr7koH+1/Ro64OqBt29931FZORkQ7NA=="
       },
       "SkyCD.Testing": {
         "type": "Direct",
@@ -146,7 +146,7 @@
         "type": "Project",
         "dependencies": {
           "JetDatabaseWriter": "[2.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.37, 3.0.0-alpha.37]"
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]"
         }
       }
     }

@@ -1,3 +1,9 @@
+using System.Linq;
+using SkyCD.SDK.Capabilities.Catalog;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -236,15 +242,25 @@ internal static class SmartCdCatalogProFixture
         return row;
     }
 
-    public static FileFormatReadRequest ReadRequest(Stream source, string fileName = "catalog.scdc")
+    public static async Task<SmartCdCatalogProReportDocument> ReadReportAsync(SmartCdCatalogProPlugin plugin,
+        Stream source, CancellationToken cancellationToken = default)
     {
-        return new FileFormatReadRequest
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.scdc");
+        await using (var target = File.Create(path))
         {
-            Source = source,
-            FormatId = "smart-cd-catalog-pro-scdc",
-            FileName = fileName,
-            SourcePath = fileName
-        };
+            await source.CopyToAsync(target, cancellationToken);
+        }
+
+        return await ReadReportAsync(plugin, path, cancellationToken);
+    }
+
+    public static async Task<SmartCdCatalogProReportDocument> ReadReportAsync(SmartCdCatalogProPlugin plugin,
+        string path, CancellationToken cancellationToken = default)
+    {
+        var result = plugin.ReadAsync(path, cancellationToken);
+        var rows = await result.Records.ToListAsync(cancellationToken);
+        return new SmartCdCatalogProReportDocument(rows, (SmartCdCatalogProImportSummary)result.Metadata["importSummary"]!);
     }
 
     private static async Task<MemoryStream> CreateCoreAsync(string password, Func<AccessWriter, Task> build)

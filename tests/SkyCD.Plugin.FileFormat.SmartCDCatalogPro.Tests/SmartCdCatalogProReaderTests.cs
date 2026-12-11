@@ -1,3 +1,6 @@
+using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,25 +24,25 @@ public sealed class SmartCdCatalogProReaderTests
     {
         var document = await ImportAsync();
 
-        var roots = document.Rows.Where(row => Kind(row) == "media").ToList();
+        var roots = document.Rows.Where(row => row.Kind == CatalogRecordKind.Media).ToList();
         Assert.Equal(2, roots.Count);
-        Assert.Equal("MUSIC_01", Name(roots.Single(row => NodeId(row) == "media:scdc:1")));
-        Assert.Equal("\\\\server\\share\\", Name(roots.Single(row => NodeId(row) == "media:scdc:2")));
+        Assert.Equal("MUSIC_01", roots.Single(row => row.Id == "media:scdc:1").Name);
+        Assert.Equal("\\\\server\\share\\", roots.Single(row => row.Id == "media:scdc:2").Name);
 
-        Assert.Equal("folder", Kind(Node(document, "folder:scdc:1:1000")));
-        Assert.Equal("media:scdc:1", ParentId(Node(document, "folder:scdc:1:1000")));
+        Assert.Equal(CatalogRecordKind.Folder, Node(document, "folder:scdc:1:1000").Kind);
+        Assert.Equal("media:scdc:1", Node(document, "folder:scdc:1:1000").ParentId);
 
         var sub = Node(document, "folder:scdc:1:1007");
-        Assert.Equal("Sub", Name(sub));
-        Assert.Equal("folder:scdc:1:1000", ParentId(sub));
+        Assert.Equal("Sub", sub.Name);
+        Assert.Equal("folder:scdc:1:1000", sub.ParentId);
 
         var deep = Node(document, "file:scdc:1:1008");
-        Assert.Equal("deep.bin", Name(deep));
-        Assert.Equal("folder:scdc:1:1007", ParentId(deep));
-        Assert.Equal("42", Size(deep));
+        Assert.Equal("deep.bin", deep.Name);
+        Assert.Equal("folder:scdc:1:1007", deep.ParentId);
+        Assert.Equal(42L, deep.Size);
 
-        Assert.Equal("folder:scdc:2:1100", ParentId(Node(document, "file:scdc:2:1101")));
-        Assert.Equal("folder:scdc:2:1100", ParentId(Node(document, "file:scdc:2:1102")));
+        Assert.Equal("folder:scdc:2:1100", Node(document, "file:scdc:2:1101").ParentId);
+        Assert.Equal("folder:scdc:2:1100", Node(document, "file:scdc:2:1102").ParentId);
 
         Assert.Equal(2, document.Summary.MediaRootCount);
         Assert.Equal(3, document.Summary.FolderCount);
@@ -52,23 +55,30 @@ public sealed class SmartCdCatalogProReaderTests
         var document = await ImportAsync();
 
         var audio = Node(document, "file:scdc:1:1001");
-        Assert.Equal("söng ☃.mp3", Name(audio));
-        Assert.Equal("9876543210", Size(audio));
+        Assert.Equal("söng ☃.mp3", audio.Name);
+        Assert.Equal(9876543210L, audio.Size);
         Assert.True(Prop<bool>(audio, "IsAudio"));
-        Assert.Equal((short)3, Prop<short>(audio, "TrackNumber"));
-        Assert.Equal("00:03:45", Prop<string>(audio, "Duration"));
+        Assert.Equal((short)3, Prop<short>(audio, KnownPropertyKeys.TrackNumber));
+        Assert.Equal(225d, Prop<double>(audio, KnownPropertyKeys.Duration));
         Assert.Equal("mp3", Prop<string>(audio, "Extension"));
-        Assert.False(Prop<bool>(audio, "ReadOnly"));
-        Assert.True(Prop<bool>(audio, "Compressed"));
-        Assert.Equal("audio comment", Prop<string>(audio, "Comments"));
-        Assert.StartsWith("2021-01-01T01:01:01", Prop<string>(audio, "DateCreated"));
-        Assert.Equal("E:\\Albums\\söng ☃.mp3", Prop<string>(audio, "SourcePath"));
+        Assert.Equal("Compressed", Prop<string>(audio, KnownPropertyKeys.Attributes));
+        Assert.Equal("audio comment", Prop<string>(audio, KnownPropertyKeys.Comment));
+        Assert.StartsWith("2021-01-01T01:01:01", Prop<string>(audio, KnownPropertyKeys.CreationTime));
+        Assert.Equal("E:\\Albums\\söng ☃.mp3", Prop<string>(audio, KnownPropertyKeys.FullName));
 
-        Assert.Equal("0", Size(Node(document, "file:scdc:1:1002")));
-        Assert.Equal("1099511627776", Size(Node(document, "file:scdc:1:1006")));
+        Assert.Equal(0L, Node(document, "file:scdc:1:1002").Size);
+        Assert.Equal(1099511627776L, Node(document, "file:scdc:1:1006").Size);
+
+        var root = Node(document, "media:scdc:1");
+        Assert.Equal("MUSIC1", Prop<string>(root, KnownPropertyKeys.VolumeLabel));
+        Assert.Equal("CDFS", Prop<string>(root, KnownPropertyKeys.DriveFormat));
+        Assert.Equal("CD-ROM", Prop<string>(root, KnownPropertyKeys.DriveType));
+        Assert.Equal(734_003_200d, Prop<double>(root, KnownPropertyKeys.TotalSize));
+        Assert.Equal(0d, Prop<double>(root, KnownPropertyKeys.TotalFreeSpace));
+        Assert.Equal("Archive", Prop<string>(root, KnownPropertyKeys.Attributes));
 
         var unicode = Node(document, "file:scdc:2:1102");
-        Assert.Equal("crème brûlée.txt", Name(unicode));
+        Assert.Equal("crème brûlée.txt", unicode.Name);
     }
 
     [Fact]
@@ -77,11 +87,11 @@ public sealed class SmartCdCatalogProReaderTests
         var document = await ImportAsync();
         var renamed = Node(document, "file:scdc:1:1003");
 
-        Assert.Equal("actual.log", Name(renamed));
+        Assert.Equal("actual.log", renamed.Name);
         Assert.Equal("renamed.log", Prop<string>(renamed, "ElementName"));
         Assert.Equal("actual.log", Prop<string>(renamed, "RealName"));
         Assert.True(Prop<bool>(renamed, "IsRenamed"));
-        Assert.Equal("E:\\Albums\\actual.log", Prop<string>(renamed, "SourcePath"));
+        Assert.Equal("E:\\Albums\\actual.log", Prop<string>(renamed, KnownPropertyKeys.FullName));
     }
 
     [Fact]
@@ -91,6 +101,7 @@ public sealed class SmartCdCatalogProReaderTests
         var archived = Node(document, "file:scdc:1:1005");
 
         Assert.True(Prop<bool>(archived, "IsArchive"));
+        Assert.DoesNotContain(KnownPropertyKeys.FullName, archived.Properties.Keys);
         Assert.Equal(456L, Prop<long>(archived, "UnpackedSize"));
         Assert.Equal(2, Prop<int>(archived, "ScannedArchives"));
         Assert.True(Prop<bool>(archived, "IsAudio"));
@@ -112,7 +123,7 @@ public sealed class SmartCdCatalogProReaderTests
         Assert.Contains("lent", Prop<string>(firstRoot, "LoanHistory"), StringComparison.Ordinal);
 
         var secondRoot = Node(document, "media:scdc:2");
-        Assert.False(Properties(secondRoot).ContainsKey("Borrower"));
+        Assert.False(secondRoot.Properties.ContainsKey("Borrower"));
         Assert.Equal(1, Prop<int>(secondRoot, "LoanHistoryCount"));
         Assert.Contains(
             "2020-01-01 -> 2020-02-01: lent: old loan",
@@ -124,7 +135,7 @@ public sealed class SmartCdCatalogProReaderTests
         Assert.True(Prop<bool>(firstRoot, "AccessModeReadOnlyPasswordSet"));
 
         // Application passwords and borrower contact data are never imported.
-        var importedStrings = document.Rows.SelectMany(row => Properties(row).Values).OfType<string>().ToList();
+        var importedStrings = document.Rows.SelectMany(row => row.Properties.Values).OfType<string>().ToList();
         Assert.DoesNotContain(importedStrings, value => value.Contains("secret", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(importedStrings, value => value.Contains("alice@example.test", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(importedStrings, value => value.Contains("555-", StringComparison.Ordinal));
@@ -138,7 +149,7 @@ public sealed class SmartCdCatalogProReaderTests
 
         Assert.Equal("Music / Rock", Prop<string>(root, "Category"));
         Assert.DoesNotContain(
-            Properties(root).Values.OfType<string>(),
+            root.Properties.Values.OfType<string>(),
             value => value.Contains("WRONG", StringComparison.Ordinal));
     }
 
@@ -153,11 +164,9 @@ public sealed class SmartCdCatalogProReaderTests
                 await writer.CreateTableAsync("Paths", SmartCdCatalogProFixture.PathsColumns(true));
             });
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.False(result.Success);
-        Assert.Contains("schema", result.Error, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Elements", result.Error, StringComparison.Ordinal);
+        var result = await Assert.ThrowsAsync<SmartCdCatalogProRequiredTableMissingException>(() => SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("schema", result.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Elements", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -176,10 +185,8 @@ public sealed class SmartCdCatalogProReaderTests
                         .ToList());
             });
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.False(result.Success);
-        Assert.Contains("ElementName", result.Error, StringComparison.Ordinal);
+        var result = await Assert.ThrowsAsync<SmartCdCatalogProRequiredColumnMissingException>(() => SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("ElementName", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -191,10 +198,8 @@ public sealed class SmartCdCatalogProReaderTests
             await SmartCdCatalogProFixture.SeedStandardDataAsync(writer);
         });
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.False(result.Success);
-        Assert.Contains("password", result.Error, StringComparison.OrdinalIgnoreCase);
+        var result = await Assert.ThrowsAsync<SmartCdCatalogProRejectedPasswordException>(() => SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("password", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -207,10 +212,8 @@ public sealed class SmartCdCatalogProReaderTests
             ("IsFolder", false), ("IsRenamed", false), ("ReadOnly", false), ("Archive", false),
             ("Hidden", false), ("System", false), ("Compressed", false), ("IsAudio", false));
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.False(result.Success);
-        Assert.Contains("missing path", result.Error, StringComparison.OrdinalIgnoreCase);
+        var result = await Assert.ThrowsAsync<SmartCdCatalogProMissingPathException>(() => SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("missing path", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -234,10 +237,8 @@ public sealed class SmartCdCatalogProReaderTests
                     ("IsAudio", false)));
             });
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.False(result.Success);
-        Assert.Contains("duplicate", result.Error, StringComparison.OrdinalIgnoreCase);
+        var result = await Assert.ThrowsAsync<SmartCdCatalogProDuplicateIdException>(() => SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("duplicate", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -257,10 +258,8 @@ public sealed class SmartCdCatalogProReaderTests
                     ("Hidden", false), ("System", false), ("Compressed", false), ("IsAudio", false)));
             });
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.False(result.Success);
-        Assert.Contains("cycle", result.Error, StringComparison.OrdinalIgnoreCase);
+        var result = await Assert.ThrowsAsync<SmartCdCatalogProFolderCycleException>(() => SmartCdCatalogProFixture.ReadReportAsync(plugin, stream));
+        Assert.Contains("cycle", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -277,13 +276,10 @@ public sealed class SmartCdCatalogProReaderTests
                 await InsertSizedFileAsync(writer, 3002, double.MaxValue);
             });
 
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-
-        Assert.True(result.Success, result.Error);
-        var document = Assert.IsType<SmartCdCatalogProReportDocument>(result.Payload);
+        var document = await SmartCdCatalogProFixture.ReadReportAsync(plugin, stream);
         foreach (var id in new[] { "file:scdc:1:3000", "file:scdc:1:3001", "file:scdc:1:3002" })
         {
-            Assert.Equal("0", Size(Node(document, id)));
+            Assert.Equal(0L, Node(document, id).Size);
         }
 
         Assert.True(document.Summary.Diagnostics.Count >= 3);
@@ -297,7 +293,7 @@ public sealed class SmartCdCatalogProReaderTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream), cancellation.Token));
+            SmartCdCatalogProFixture.ReadReportAsync(plugin, stream, cancellation.Token));
     }
 
     [Fact]
@@ -308,11 +304,7 @@ public sealed class SmartCdCatalogProReaderTests
         var path = workspace.CreateFile("source.scdc", catalog.ToArray());
 
         var before = await File.ReadAllBytesAsync(path);
-        using (var source = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(source, Path.GetFileName(path)));
-            Assert.True(result.Success, result.Error);
-        }
+        await SmartCdCatalogProFixture.ReadReportAsync(plugin, path);
 
         Assert.Equal(before, await File.ReadAllBytesAsync(path));
         Assert.False(File.Exists(Path.ChangeExtension(path, ".ldb")));
@@ -322,9 +314,7 @@ public sealed class SmartCdCatalogProReaderTests
     private async Task<SmartCdCatalogProReportDocument> ImportAsync()
     {
         using var stream = await SmartCdCatalogProFixture.CreateCatalogAsync();
-        var result = await plugin.ReadAsync(SmartCdCatalogProFixture.ReadRequest(stream));
-        Assert.True(result.Success, result.Error);
-        return Assert.IsType<SmartCdCatalogProReportDocument>(result.Payload);
+        return await SmartCdCatalogProFixture.ReadReportAsync(plugin, stream);
     }
 
     private static async Task<MemoryStream> CreateWithAdditionalElementAsync(params (string Column, object? Value)[] values)
@@ -347,25 +337,12 @@ public sealed class SmartCdCatalogProReaderTests
             ("Hidden", false), ("System", false), ("Compressed", false), ("IsAudio", false)));
     }
 
-    private static Dictionary<string, object?> Node(SmartCdCatalogProReportDocument document, string nodeId) =>
-        document.Rows.Single(row => NodeId(row) == nodeId);
+    private static CatalogRecord Node(SmartCdCatalogProReportDocument document, string nodeId) =>
+        document.Rows.Single(row => row.Id == nodeId);
 
-    private static string NodeId(IReadOnlyDictionary<string, object?> row) => (string)row["nodeId"]!;
-
-    private static string Name(IReadOnlyDictionary<string, object?> row) => (string)row["name"]!;
-
-    private static string Kind(IReadOnlyDictionary<string, object?> row) => (string)row["kind"]!;
-
-    private static string? ParentId(IReadOnlyDictionary<string, object?> row) => row["parentId"] as string;
-
-    private static string Size(IReadOnlyDictionary<string, object?> row) => (string)row["sizeBytes"]!;
-
-    private static Dictionary<string, object?> Properties(IReadOnlyDictionary<string, object?> row) =>
-        (Dictionary<string, object?>)row["properties"]!;
-
-    private static T Prop<T>(IReadOnlyDictionary<string, object?> row, string key)
+    private static T Prop<T>(CatalogRecord row, string key)
     {
-        var properties = Properties(row);
+        var properties = row.Properties;
         Assert.True(properties.TryGetValue(key, out var value), $"Expected property '{key}'.");
         return Assert.IsType<T>(value);
     }
