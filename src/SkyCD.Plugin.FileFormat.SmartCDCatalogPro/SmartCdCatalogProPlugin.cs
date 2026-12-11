@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Import;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;
@@ -19,10 +20,20 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 /// catalogs are renamed Jet 4 databases; content detection requires both the Jet
 /// signature and the expected application schema.
 /// </summary>
-public sealed class SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles) : IFileReader, IContentAwareFileFormatCapability
+public sealed class SmartCdCatalogProPlugin : IFileReader, IContentAwareFileFormatCapability
 {
     private const string DatabaseFileName = "catalog.scdc";
     private const long MaxDatabaseBytes = 2L * 1024 * 1024 * 1024;
+
+    private readonly IPluginTemporaryFileService temporaryFiles;
+
+    public SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles, ITranslationRegistry registry)
+    {
+        this.temporaryFiles = temporaryFiles;
+        ArgumentNullException.ThrowIfNull(registry);
+        registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(SmartCdCatalogProPlugin).Assembly,
+            "SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Translations."));
+    }
 
     public FileFormatDescriptor SupportedFormat =>
         new(

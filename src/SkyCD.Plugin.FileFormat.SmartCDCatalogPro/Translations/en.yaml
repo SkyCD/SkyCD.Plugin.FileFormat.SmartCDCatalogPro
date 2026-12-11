@@ -1,0 +1,26 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        smart_cd_catalog_pro:
+          exceptions:
+            smart_cd_catalog_pro_classification_cycle_exception: "The category hierarchy in the catalog contains a cycle."
+            smart_cd_catalog_pro_cross_media_path_exception: "A catalog entry links paths on different media."
+            smart_cd_catalog_pro_damaged_jet_database_exception: "The catalog database is damaged."
+            smart_cd_catalog_pro_database_read_exception: "The catalog database could not be read."
+            smart_cd_catalog_pro_duplicate_id_exception: "The catalog contains a duplicate record ID."
+            smart_cd_catalog_pro_file_limit_exception: "The selected file exceeds the supported size limit."
+            smart_cd_catalog_pro_file_owns_folder_path_exception: "A file entry declares a folder path in the catalog."
+            smart_cd_catalog_pro_folder_cycle_exception: "The folder hierarchy in the catalog contains a cycle."
+            smart_cd_catalog_pro_invalid_csv_exception: "The selected file is not a valid Smart CD Catalog PRO CSV report."
+            smart_cd_catalog_pro_invalid_integer_exception: "A required catalog field is missing or does not contain a whole number."
+            smart_cd_catalog_pro_invalid_jet_header_exception: "The selected file does not have a supported Smart CD Catalog PRO database header."
+            smart_cd_catalog_pro_missing_media_root_exception: "A catalog path references a missing media record."
+            smart_cd_catalog_pro_missing_path_exception: "A catalog entry references a path that is missing."
+            smart_cd_catalog_pro_multiple_path_owners_exception: "The same path in the catalog is assigned to multiple folders."
+            smart_cd_catalog_pro_referenced_table_missing_exception: "The catalog is missing a database table it references."
+            smart_cd_catalog_pro_rejected_password_exception: "The catalog database rejected the expected password."
+            smart_cd_catalog_pro_required_column_missing_exception: "A required database column is missing from the catalog."
+            smart_cd_catalog_pro_required_table_missing_exception: "A required database table is missing from the catalog."
+            smart_cd_catalog_pro_row_limit_exception: "A catalog table exceeds the supported row limit."
+            smart_cd_catalog_pro_unsupported_jet_format_exception: "The catalog uses an unsupported database or encryption format."
