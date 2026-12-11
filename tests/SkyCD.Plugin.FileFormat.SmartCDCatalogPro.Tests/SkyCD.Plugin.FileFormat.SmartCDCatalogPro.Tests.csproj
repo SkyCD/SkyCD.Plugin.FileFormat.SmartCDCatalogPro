@@ -6,6 +6,9 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <None Update="Fixtures/catalog.scdc;Fixtures/skycd-export.csv" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
         <PackageReference Include="JetDatabaseWriter" Version="2.0.0"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0"/>

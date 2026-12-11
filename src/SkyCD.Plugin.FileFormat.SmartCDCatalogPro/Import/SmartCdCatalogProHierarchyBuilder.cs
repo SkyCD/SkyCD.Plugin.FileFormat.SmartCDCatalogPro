@@ -34,7 +34,10 @@ internal static class SmartCdCatalogProHierarchyBuilder
         var paths = ParsePaths(snapshot.Paths, cds);
         var elements = ParseElements(snapshot.Elements, paths);
         var ownerByPath = BuildPathOwners(elements, paths);
-        ValidateFolderHierarchy(elements, paths, ownerByPath);
+        ValidateHierarchy(elements, ownerByPath);
+        var childCountByPath = elements.Values
+            .CountBy(element => element.PathId)
+            .ToDictionary();
 
         var categories = ParseClassifications(snapshot.Categories, "Categories");
         var boxes = ParseClassifications(snapshot.Boxes, "Boxes");
@@ -75,10 +78,11 @@ internal static class SmartCdCatalogProHierarchyBuilder
             var containingPath = paths[element.PathId];
             var cdId = containingPath.CdId;
             var parentId = ownerByPath.TryGetValue(containingPath.Id, out var ownerElementId)
-                ? FolderNodeId(cdId, ownerElementId)
+                ? ElementNodeId(cdId, elements[ownerElementId])
                 : MediaNodeId(cdId);
 
-            rows.Add(BuildElementRow(element, containingPath, parentId, cdId, diagnostics));
+            var childCount = element.PathSelf is { } childPathId ? childCountByPath.GetValueOrDefault(childPathId) : 0;
+            rows.Add(BuildElementRow(element, containingPath, parentId, cdId, childCount, diagnostics));
             if (element.IsFolder)
             {
                 folderCount++;
@@ -165,14 +169,18 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
             var isFolder = row.GetBoolean("IsFolder") ?? false;
             var pathSelf = row.GetInt32("IDPATHSELF");
-            if (pathSelf is not null && !isFolder)
+            if (pathSelf is { } childPathId)
             {
-                throw new SmartCdCatalogProFileOwnsFolderPathException(id);
-            }
+                if (!paths.TryGetValue(childPathId, out var childPath))
+                {
+                    throw new SmartCdCatalogProMissingPathException(id, "IDPATHSELF", childPathId);
+                }
 
-            if (pathSelf is not null && !paths.ContainsKey(pathSelf.Value))
-            {
-                throw new SmartCdCatalogProMissingPathException(id, "IDPATHSELF", pathSelf.Value);
+                // Scanned archive members can be nested under file records.
+                if (!isFolder && !childPath.IsArchive)
+                {
+                    throw new SmartCdCatalogProFileOwnsFolderPathException(id);
+                }
             }
 
             var element = new ElementInfo(
@@ -220,44 +228,36 @@ internal static class SmartCdCatalogProHierarchyBuilder
         return ownerByPath;
     }
 
-    private static void ValidateFolderHierarchy(
+    private static void ValidateHierarchy(
         IReadOnlyDictionary<int, ElementInfo> elements,
-        IReadOnlyDictionary<int, PathInfo> paths,
         IReadOnlyDictionary<int, int> ownerByPath)
     {
         var states = new Dictionary<int, int>();
 
-        void Visit(int folderElementId)
+        void Visit(int elementId)
         {
-            if (states.TryGetValue(folderElementId, out var state))
+            if (states.TryGetValue(elementId, out var state))
             {
                 if (state == 1)
                 {
-                    throw new SmartCdCatalogProFolderCycleException(folderElementId);
+                    throw new SmartCdCatalogProFolderCycleException(elementId);
                 }
 
                 return;
             }
 
-            states[folderElementId] = 1;
-            var folder = elements[folderElementId];
-            var containingPath = paths[folder.PathId];
-            if (ownerByPath.TryGetValue(containingPath.Id, out var parentFolderId))
+            states[elementId] = 1;
+            if (ownerByPath.TryGetValue(elements[elementId].PathId, out var parentId))
             {
-                if (parentFolderId == folderElementId)
-                {
-                    throw new SmartCdCatalogProFolderCycleException(folderElementId);
-                }
-
-                Visit(parentFolderId);
+                Visit(parentId);
             }
 
-            states[folderElementId] = 2;
+            states[elementId] = 2;
         }
 
-        foreach (var folderElementId in ownerByPath.Values.Distinct())
+        foreach (var elementId in ownerByPath.Values.Distinct())
         {
-            Visit(folderElementId);
+            Visit(elementId);
         }
     }
 
@@ -397,6 +397,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         PathInfo containingPath,
         string parentId,
         int cdId,
+        long childCount,
         List<string> diagnostics)
     {
         var row = element.Row;
@@ -445,10 +446,11 @@ internal static class SmartCdCatalogProHierarchyBuilder
         AddInt(properties, "CachedFolderCountSelf", row.GetInt32("ContainsOfFoldersSelf"));
 
         return new CatalogRecord(
-            element.IsFolder ? FolderNodeId(cdId, element.Id) : FileNodeId(cdId, element.Id),
+            ElementNodeId(cdId, element),
             displayName, kind)
         {
             ParentId = parentId,
+            ChildrenCount = childCount,
             Size = size,
             Properties = properties
         };
@@ -696,9 +698,8 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
     private static string MediaNodeId(int cdId) => $"media:scdc:{cdId}";
 
-    private static string FolderNodeId(int cdId, int elementId) => $"folder:scdc:{cdId}:{elementId}";
-
-    private static string FileNodeId(int cdId, int elementId) => $"file:scdc:{cdId}:{elementId}";
+    private static string ElementNodeId(int cdId, ElementInfo element) =>
+        element.IsFolder ? $"folder:scdc:{cdId}:{element.Id}" : $"file:scdc:{cdId}:{element.Id}";
 
     private sealed record PathInfo(int Id, int CdId, string? Path, bool IsArchive);
 
