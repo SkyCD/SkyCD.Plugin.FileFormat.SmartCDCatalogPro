@@ -14,6 +14,6 @@ public sealed class PluginAssemblyTests
 
         Assert.Contains(assembly.GetExportedTypes(), type =>
             !type.IsAbstract && type.IsAssignableTo(typeof(IPluginCapability)) &&
-            type.GetConstructor([typeof(IPluginTemporaryFileService), typeof(ITranslationRegistry)]) is not null);
+            type.GetConstructor([typeof(IPluginTemporaryFileService), typeof(ITranslationService)]) is not null);
     }
 }
