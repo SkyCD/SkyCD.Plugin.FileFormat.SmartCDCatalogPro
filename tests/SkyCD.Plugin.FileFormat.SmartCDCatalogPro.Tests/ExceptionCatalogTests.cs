@@ -13,7 +13,7 @@ public sealed class ExceptionCatalogTests
     public void RegistersNativeAndReportImportErrorTranslations(string culture)
     {
         Assert.Single(typeof(SmartCdCatalogProPlugin).GetConstructors());
-        var registry = new RecordingTranslationRegistry();
+        var registry = new RecordingTranslationService();
         _ = new SmartCdCatalogProPlugin(TestTemporaryFiles.Instance, registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);

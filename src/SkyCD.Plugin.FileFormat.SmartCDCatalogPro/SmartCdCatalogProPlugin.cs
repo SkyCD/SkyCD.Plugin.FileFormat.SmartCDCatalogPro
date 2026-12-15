@@ -27,7 +27,7 @@ public sealed class SmartCdCatalogProPlugin : IFileReader, IContentAwareFileForm
 
     private readonly IPluginTemporaryFileService temporaryFiles;
 
-    public SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles, ITranslationRegistry registry)
+    public SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles, ITranslationService registry)
     {
         this.temporaryFiles = temporaryFiles;
         ArgumentNullException.ThrowIfNull(registry);
