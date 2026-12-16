@@ -6,13 +6,14 @@
 
 # Smart CD Catalog PRO
 
-SkyCD reads the catalogs written by [Smart CD Catalog PRO](https://www.smartcdcatalog.com/), a
-Windows program that keeps an inventory of the files on your discs, drives and folders. With this
-plugin you can search and browse that inventory inside SkyCD instead of running the Windows
-program. A catalog is stored as a Jet 4 database, the desktop database format that
-[Access](https://www.microsoft.com/en-us/microsoft-365/access) 2000 used, and SkyCD opens it
-directly, so no database engine and no Access installation is needed. SkyCD also reads the plain
-text reports the program exports, which are text tables with the fields separated by semicolons.
+This plugin lets SkyCD open the catalogs written by [Smart CD Catalog PRO](https://www.smartcdcatalog.com/),
+a program for [Windows](https://www.microsoft.com/en-us/windows) that keeps an inventory of the
+files on your discs, drives and folders. With it installed, a catalog appears in SkyCD as an
+ordinary catalog: you can browse and search the discs, folders and files it recorded, and see the
+details it stored, such as sizes, dates and comments, plus the track number and playing time of
+audio files. Importing is read-only: SkyCD never changes the original file and cannot save this format
+back. SkyCD also reads the text reports the program exports, which carry the same list in a simpler
+form.
 
 ## Installation
 
@@ -30,34 +31,68 @@ text reports the program exports, which are text tables with the fields separate
    your SkyCD plugin folder (set under **Options → Plugins → Plugin folder**).
 3. In **Options → Plugins**, rescan the plugin folder if SkyCD does not pick the plugin up.
 
-## Usage
+## Opening a catalog
 
-1. Close Smart CD Catalog PRO. The program keeps its catalog file open, and a file another program
-   holds open cannot be read.
-2. In SkyCD choose **File → Open...** and select the catalog file, for example `catalog.scdc`.
-3. SkyCD copies the file into a private temporary copy, checks that it is a Smart CD Catalog PRO
-   catalog, and imports one record per disc, folder and file. The original file is never modified.
-4. Search or browse the imported records. A disc record carries the scan date, drive type, volume
-   label and the recorded folder and file counts. A file record carries size, created, last
-   accessed and modified dates, comment and description, and audio files also carry track number and
-   playing time. Categories, boxes, borrowers and loan history appear when the catalog contains
-   them.
-5. To import a report instead, choose **File → Open...** and select the exported `.csv` file. Each
-   disc block in the report becomes a disc record with the exported disk metadata, and the rows
-   below it become folders and files.
+Choose **File → Open…** (`Ctrl+O`) and pick a file, for example `catalog.scdc`. The file type list
+gains **Smart CD Catalog PRO Catalog (\*.scdc)** for a catalog and
+**Smart CD Catalog PRO Report (\*.csv)** for an exported report, and **All supported files** covers
+both. SkyCD loads the file as a catalog. The plugin adds no settings page and no window of its own.
 
-Notes:
+## What this plugin supports
 
-- Reports written by the unregistered demo replace some names, sizes or types with
-  `UNREGISTERED VERSION`. Rows whose name or type is censored are skipped, along with rows whose
-  parent folder cannot be identified. When only the size is censored the row is kept with a
-  `Report Size Censored` property, and the disc record is marked incomplete together with the count
-  of censored rows and the count of skipped rows. Use the native catalog when you need the full
-  tree.
-- File sizes in the native catalog are more precise than the rounded sizes shown in reports.
-- The catalog passwords and the borrower contact details are not imported. SkyCD only records that
-  a password is set.
-- The plugin imports these files. It never writes them.
+From a catalog file:
+
+- **Discs**: one entry per disc the program catalogued, named after the folder name, disc label or
+  drive path it recorded, or `Disk 1` when it recorded none of those.
+- **Folders and files** on those discs, with the names and sizes it recorded. A file the program
+  renamed shows the new name, with the old one under `RealName` and `IsRenamed`. The contents of an
+  archive sit under the archive and carry `IsArchive`.
+- **Details on a disc**: `VolumeLabel`, `DriveType`, `DriveFormat`, `SerialNumber`,
+  `ComputerName`, `FolderName`, `ScanDate` for the date the program scanned the disc,
+  `CreationTime`, `LastAccessTime`, `LastWriteTime`, `TotalSize`, `TotalFreeSpace`, `Attributes`,
+  `IsAudio`, `DiskNumber`, `DiskCase`, `Comment` and `Description`, plus the counts the program
+  cached in `CachedFileCount`, `CachedFolderCount`, `CachedFileCountSelf`, `CachedFolderCountSelf`
+  and `ScannedArchives`.
+- **Details on a folder or file**: `ElementName`, `Comment`, `Description`, `Extension`,
+  `CreationTime`, `LastAccessTime`, `LastWriteTime`, `Attributes`, `IsAudio`, `UnpackedSize`, the
+  same cached counts, and `TrackNumber` and `Duration` for an audio track.
+- **Categories, boxes and borrowers**: `Category`, `Box` and `Borrower` name where the disc sat,
+  with the number under `CategoryId`, `BoxId` and `BorrowerId`. A disc that was lent out also
+  carries `IsLent`, `LoanStart`, `LoanComment`, `LoanHistoryCount` and `LoanHistory`, one line per
+  loan.
+- **Password state**: a password-protected catalog only records that a password is set, in
+  `AccessModeDefaultIsFull`, `AccessModeFullPasswordSet` and `AccessModeReadOnlyPasswordSet`.
+- `SourceTable` and `SourceId` name the record the entry came from, which helps when you compare the
+  import with the original program.
+
+From an exported report:
+
+- **Discs**: each `DISK` block in the report becomes a disc entry named after the report's `Name`
+  line, carrying the disk metadata the report prints under `Report <name>` keys, plus `VolumeLabel`
+  and `DriveType`.
+- **Folders and files**: the rows below that block, with the size, type and modified date the report
+  shows. A report writes sizes in units such as KB and MB, so the size is less exact than the one in
+  a catalog file.
+- **Demo reports**: reports written by the unregistered demo replace some names, sizes or types with
+  `UNREGISTERED VERSION`. Rows whose name, type or path is censored are skipped, along with rows
+  whose parent folder cannot be identified. When only the size is censored the row is kept with
+  `Report Size Censored`, and the disc entry is marked incomplete with the counts in
+  `Report Censored Rows` and `Report Skipped Rows`. Use a catalog file when you need the full tree.
+
+Not supported:
+
+- **Saving back**: SkyCD cannot write or export either format; the original file is never changed.
+- **Passwords and contact details**: the catalog password itself is not imported, and neither are
+  the borrower contact details.
+- **Size limits**: a catalog file over 2 GiB or a report over 64 MiB is rejected.
+- **Row limits**: a table over 5,000,000 rows, or a category, box or borrower table over 500,000
+  rows, is reported as exceeding a supported row limit.
+- **Broken records**: a duplicate record ID, a missing folder, a folder that contains itself, or a
+  path claimed by two folders produces an error message instead of a half imported catalog.
+- **Other files**: a file that is not a Smart CD Catalog PRO catalog, and a report the plugin does
+  not recognise, are left alone.
+- **Locked files**: SkyCD opens the catalog read-only, so it cannot read a file another program
+  still holds locked. Close Smart CD Catalog PRO first.
 
 ## Contributing
 
