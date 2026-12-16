@@ -104,7 +104,3 @@ Not supported:
   Packages feed.
 - Build and test:
   `dotnet test tests/SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Tests/SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Tests.csproj -c Release`.
-
-## License
-
-[MIT](LICENSE). Bundled dependencies retain their own licenses.
