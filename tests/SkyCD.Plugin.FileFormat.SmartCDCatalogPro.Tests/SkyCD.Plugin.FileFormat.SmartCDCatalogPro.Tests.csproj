@@ -19,7 +19,7 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.1]" />
+        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.4]" />
         <ProjectReference Include="../../src/SkyCD.Plugin.FileFormat.SmartCDCatalogPro/SkyCD.Plugin.FileFormat.SmartCDCatalogPro.csproj" />
     </ItemGroup>
 </Project>
