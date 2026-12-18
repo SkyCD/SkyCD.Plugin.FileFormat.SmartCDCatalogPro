@@ -388,7 +388,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
         return new CatalogRecord(MediaNodeId(cdId), name, CatalogRecordKind.Media)
         {
-            Properties = properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 
@@ -452,7 +452,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             ParentId = parentId,
             ChildrenCount = childCount,
             Size = size,
-            Properties = properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 

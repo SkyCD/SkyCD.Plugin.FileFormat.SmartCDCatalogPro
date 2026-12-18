@@ -97,7 +97,7 @@ internal static class SmartCdCatalogProCsvHierarchy
                 ContentsState = disk.Rows.Count == imported.Count
                     ? CatalogRecordContentsState.Known
                     : CatalogRecordContentsState.Incomplete,
-                Properties = properties
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
             };
 
             var childCounts = imported.Values.GroupBy(entry => entry.Record.ParentId!)
@@ -151,7 +151,7 @@ internal static class SmartCdCatalogProCsvHierarchy
         {
             ParentId = parentId,
             Size = kind == CatalogRecordKind.File ? size.GetValueOrDefault() : 0,
-            Properties = properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 
