@@ -24,6 +24,6 @@ jobs:
     uses: SkyCD/marketplace-feed-action/.github/workflows/publish.yml@main
     with:
       publish: true
-      display-name: 'Smart CD Catalog PRO'
+      display-name: 'Smart CD Catalog PRO Fileformats (readonly)'
       min-host-version: '3.0.0'
       min-host-version-since: '0.1.5'
