@@ -1,4 +1,5 @@
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
 using System;
@@ -24,12 +25,12 @@ public sealed class SmartCdCatalogProReaderTests
     {
         var document = await ImportAsync();
 
-        var roots = document.Rows.Where(row => row.Kind == CatalogRecordKind.Media).ToList();
+        var roots = document.Rows.Where(row => row.Kind == CatalogItemKind.Media).ToList();
         Assert.Equal(2, roots.Count);
         Assert.Equal("MUSIC_01", roots.Single(row => row.Id == "media:scdc:1").Name);
         Assert.Equal("\\\\server\\share\\", roots.Single(row => row.Id == "media:scdc:2").Name);
 
-        Assert.Equal(CatalogRecordKind.Folder, Node(document, "folder:scdc:1:1000").Kind);
+        Assert.Equal(CatalogItemKind.Folder, Node(document, "folder:scdc:1:1000").Kind);
         Assert.Equal("media:scdc:1", Node(document, "folder:scdc:1:1000").ParentId);
 
         var sub = Node(document, "folder:scdc:1:1007");
@@ -352,10 +353,10 @@ public sealed class SmartCdCatalogProReaderTests
             ("Hidden", false), ("System", false), ("Compressed", false), ("IsAudio", false)));
     }
 
-    private static CatalogRecord Node(SmartCdCatalogProReportDocument document, string nodeId) =>
+    private static CatalogItem Node(SmartCdCatalogProReportDocument document, string nodeId) =>
         document.Rows.Single(row => row.Id == nodeId);
 
-    private static T Prop<T>(CatalogRecord row, string key)
+    private static T Prop<T>(CatalogItem row, string key)
     {
         var properties = row.Properties;
         Assert.True(properties.TryGetValue(key, out var value), $"Expected property '{key}'.");

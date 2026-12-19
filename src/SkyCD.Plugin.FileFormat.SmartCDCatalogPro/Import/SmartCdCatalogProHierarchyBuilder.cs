@@ -1,4 +1,5 @@
 using System.IO;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
 using System;
@@ -21,7 +22,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
     private const string SourceTableCds = "CDs";
     private const string SourceTableElements = "Elements";
 
-    public static IReadOnlyList<CatalogRecord> Build(
+    public static IReadOnlyList<CatalogItem> Build(
         SmartCdCatalogProSnapshot snapshot,
         IProgress<int>? progress,
         CancellationToken cancellationToken,
@@ -50,7 +51,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(75);
 
-        var rows = new List<CatalogRecord>(cds.Count + elements.Count);
+        var rows = new List<CatalogItem>(cds.Count + elements.Count);
         foreach (var (cdId, cd) in cds.OrderBy(pair => pair.Key))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -306,7 +307,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         return loans;
     }
 
-    private static CatalogRecord BuildMediaRootRow(
+    private static CatalogItem BuildMediaRootRow(
         int cdId,
         SmartCdRow cd,
         IReadOnlyDictionary<int, ClassificationNode> categories,
@@ -386,13 +387,13 @@ internal static class SmartCdCatalogProHierarchyBuilder
             properties["AccessModeReadOnlyPasswordSet"] = accessMode.HasReadOnlyPassword;
         }
 
-        return new CatalogRecord(MediaNodeId(cdId), name, CatalogRecordKind.Media)
+        return new CatalogItem(MediaNodeId(cdId), name, CatalogItemKind.Media)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 
-    private static CatalogRecord BuildElementRow(
+    private static CatalogItem BuildElementRow(
         ElementInfo element,
         PathInfo containingPath,
         string parentId,
@@ -407,7 +408,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             ? realName!
             : FirstNonBlank(element.Name, realName, $"Element {element.Id}")!;
 
-        var kind = element.IsFolder ? CatalogRecordKind.Folder : CatalogRecordKind.File;
+        var kind = element.IsFolder ? CatalogItemKind.Folder : CatalogItemKind.File;
         var size = element.IsFolder ? 0 : NormalizeSize(row.GetDouble("ElementSize"), element.Id, diagnostics);
         var sourcePath = CombineSourcePath(containingPath.Path, displayName);
 
@@ -445,7 +446,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
         AddInt(properties, "CachedFileCountSelf", row.GetInt32("ContainsOfFilesSelf"));
         AddInt(properties, "CachedFolderCountSelf", row.GetInt32("ContainsOfFoldersSelf"));
 
-        return new CatalogRecord(
+        return new CatalogItem(
             ElementNodeId(cdId, element),
             displayName, kind)
         {
