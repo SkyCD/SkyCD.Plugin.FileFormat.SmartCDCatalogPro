@@ -4,14 +4,14 @@
 [![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.SmartCDCatalogPro/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.SmartCDCatalogPro/releases)
 [![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-# Smart CD Catalog PRO
+# Smart CD Catalog PRO Fileformats (readonly)
 
 This plugin lets SkyCD open the catalogs written by [Smart CD Catalog PRO](https://www.smartcdcatalog.com/),
 a program for [Windows](https://www.microsoft.com/en-us/windows) that keeps an inventory of the
 files on your discs, drives and folders. With it installed, a catalog appears in SkyCD as an
 ordinary catalog: you can browse and search the discs, folders and files it recorded, and see the
 details it stored, such as sizes, dates and comments, plus the track number and playing time of
-audio files. Importing is read-only: SkyCD never changes the original file and cannot save this format
+audio files. Opening is read-only: SkyCD never changes the original file and cannot save this format
 back. SkyCD also reads the text reports the program exports, which carry the same list in a simpler
 form.
 
@@ -20,7 +20,7 @@ form.
 ### From the SkyCD marketplace (recommended)
 
 1. Open SkyCD and go to **Options → Plugins**.
-2. Search for "Smart CD Catalog PRO" in the marketplace and choose **Install**.
+2. Search for "Smart CD Catalog PRO Fileformats (readonly)" in the marketplace and choose **Install**.
 3. SkyCD activates the plugin; restart is not required.
 
 ### Manual installation
