@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,11 +15,11 @@ internal static class SmartCdCatalogProCsvHierarchy
     private const string CensorMarker = "UNREGISTERED VERSION";
     private static readonly CultureInfo ReportCulture = CultureInfo.GetCultureInfo("en-US");
 
-    public static List<CatalogRecord> Build(
+    public static List<CatalogItem> Build(
         IReadOnlyList<SmartCdCatalogProCsvDisk> disks, CancellationToken cancellationToken,
         out SmartCdCatalogProCsvImportSummary summary)
     {
-        var records = new List<CatalogRecord>();
+        var records = new List<CatalogItem>();
         var reportRows = 0;
         var censoredRows = 0;
         var importedRows = 0;
@@ -44,7 +45,7 @@ internal static class SmartCdCatalogProCsvHierarchy
                 }
             }
 
-            var imported = new Dictionary<string, (CatalogRecord Record, bool IsArchiveMember)>(
+            var imported = new Dictionary<string, (CatalogItem Record, bool IsArchiveMember)>(
                 StringComparer.OrdinalIgnoreCase);
             // The report stores a containing path, including for members under an archive file.
             // Resolve shallower entries first so an ambiguous or missing owner cannot be invented.
@@ -72,7 +73,7 @@ internal static class SmartCdCatalogProCsvHierarchy
                 else if (imported.TryGetValue(parentPath, out var parent))
                 {
                     parentId = parent.Record.Id;
-                    isArchiveMember = parent.IsArchiveMember || parent.Record.Kind == CatalogRecordKind.File;
+                    isArchiveMember = parent.IsArchiveMember || parent.Record.Kind == CatalogItemKind.File;
                 }
                 else
                 {
@@ -90,13 +91,13 @@ internal static class SmartCdCatalogProCsvHierarchy
             properties["Report Censored Rows"] = diskCensoredRows;
             properties["Report Skipped Rows"] = disk.Rows.Count - imported.Count;
             var name = disk.Metadata["Name"];
-            var media = new CatalogRecord(mediaId,
+            var media = new CatalogItem(mediaId,
                 !string.IsNullOrWhiteSpace(name) && !IsCensored(name) ? name : $"Disk {index + 1}",
-                CatalogRecordKind.Media)
+                CatalogItemKind.Media)
             {
                 ContentsState = disk.Rows.Count == imported.Count
-                    ? CatalogRecordContentsState.Known
-                    : CatalogRecordContentsState.Incomplete,
+                    ? CatalogItemContentsState.Known
+                    : CatalogItemContentsState.Incomplete,
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
             };
 
@@ -115,12 +116,12 @@ internal static class SmartCdCatalogProCsvHierarchy
         return records;
     }
 
-    private static CatalogRecord CreateEntry(
+    private static CatalogItem CreateEntry(
         SmartCdCatalogProCsvRow row, string id, string parentId, string fullName, bool isArchiveMember)
     {
         var kind = row.Type.Equals("File Folder", StringComparison.OrdinalIgnoreCase)
-            ? CatalogRecordKind.Folder
-            : CatalogRecordKind.File;
+            ? CatalogItemKind.Folder
+            : CatalogItemKind.File;
         var size = ParseSize(row.Size);
         var properties = new Dictionary<string, object?>
         {
@@ -147,10 +148,10 @@ internal static class SmartCdCatalogProCsvHierarchy
             properties["Report Modified"] = row.Modified;
         }
 
-        return new CatalogRecord(id, row.Name, kind)
+        return new CatalogItem(id, row.Name, kind)
         {
             ParentId = parentId,
-            Size = kind == CatalogRecordKind.File ? size.GetValueOrDefault() : 0,
+            Size = kind == CatalogItemKind.File ? size.GetValueOrDefault() : 0,
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }

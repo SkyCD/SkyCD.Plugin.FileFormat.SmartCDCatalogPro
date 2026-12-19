@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -33,15 +34,15 @@ public sealed class SmartCdCatalogProGenuineFixtureTests
     {
         var document = await SmartCdCatalogProFixture.ReadReportAsync(plugin, FixturePath("catalog.scdc"));
 
-        var media = Assert.Single(document.Rows, row => row.Kind == CatalogRecordKind.Media);
+        var media = Assert.Single(document.Rows, row => row.Kind == CatalogItemKind.Media);
         Assert.Equal("media:scdc:1", media.Id);
         Assert.Equal(1, document.Summary.MediaRootCount);
         Assert.Equal(159, document.Summary.FolderCount);
         Assert.Equal(14_583, document.Summary.FileCount);
-        var entries = document.Rows.Where(row => row.Kind is CatalogRecordKind.Folder or CatalogRecordKind.File).ToArray();
+        var entries = document.Rows.Where(row => row.Kind is CatalogItemKind.Folder or CatalogItemKind.File).ToArray();
         var physicalEntries = entries.Where(row => row.Properties.ContainsKey(KnownPropertyKeys.FullName)).ToArray();
-        Assert.Equal(159, physicalEntries.Count(row => row.Kind == CatalogRecordKind.Folder));
-        Assert.Equal(4_861, physicalEntries.Count(row => row.Kind == CatalogRecordKind.File));
+        Assert.Equal(159, physicalEntries.Count(row => row.Kind == CatalogItemKind.Folder));
+        Assert.Equal(4_861, physicalEntries.Count(row => row.Kind == CatalogItemKind.File));
         Assert.All(physicalEntries, row =>
             Assert.StartsWith(@"S:\", Assert.IsType<string>(row.Properties[KnownPropertyKeys.FullName]), StringComparison.Ordinal));
 

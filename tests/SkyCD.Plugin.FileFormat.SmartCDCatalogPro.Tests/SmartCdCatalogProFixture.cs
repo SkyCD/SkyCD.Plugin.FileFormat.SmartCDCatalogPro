@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System.Linq;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
@@ -258,9 +259,10 @@ internal static class SmartCdCatalogProFixture
     public static async Task<SmartCdCatalogProReportDocument> ReadReportAsync(SmartCdCatalogProPlugin plugin,
         string path, CancellationToken cancellationToken = default)
     {
-        var result = plugin.ReadAsync(path, cancellationToken);
-        var rows = await result.Records.ToListAsync(cancellationToken);
-        return new SmartCdCatalogProReportDocument(rows, (SmartCdCatalogProImportSummary)result.Metadata["importSummary"]!);
+        using var result = new InMemoryCatalogRepository();
+        await plugin.ReadAsync(path, result, cancellationToken);
+        var rows = await result.Items.GetAll().ToListAsync(cancellationToken);
+        return new SmartCdCatalogProReportDocument(rows, (SmartCdCatalogProImportSummary)result.Properties["importSummary"]!);
     }
 
     private static async Task<MemoryStream> CreateCoreAsync(string password, Func<AccessWriter, Task> build)

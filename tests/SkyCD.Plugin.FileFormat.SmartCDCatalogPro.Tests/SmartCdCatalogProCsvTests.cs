@@ -1,4 +1,6 @@
+using SkyCD.Testing;
 using System;
+using SkyCD.SDK.Models;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -35,22 +37,23 @@ public sealed class SmartCdCatalogProCsvTests
     [Fact]
     public async Task ReadAsync_ImportsTheGenuineCensoredReport()
     {
-        var result = plugin.ReadAsync(FixturePath("skycd-export.csv"));
-        var rows = await result.Records.ToListAsync();
-        var summary = Assert.IsType<SmartCdCatalogProCsvImportSummary>(result.Metadata["importSummary"]);
+        using var result = new InMemoryCatalogRepository();
+        await plugin.ReadAsync(FixturePath("skycd-export.csv"), result);
+        var rows = await result.Items.GetAll().ToListAsync();
+        var summary = Assert.IsType<SmartCdCatalogProCsvImportSummary>(result.Properties["importSummary"]);
         Assert.Equal(new SmartCdCatalogProCsvImportSummary(1, 14_742, 2_804, 6_193, 11_938), summary);
 
-        var media = Assert.Single(rows, row => row.Kind == CatalogRecordKind.Media);
+        var media = Assert.Single(rows, row => row.Kind == CatalogItemKind.Media);
         Assert.Equal("Disk S:", media.Name);
         Assert.Equal("Others", media.Properties["Report Category"]);
         Assert.Equal("1", media.Properties["Report Disk ID"]);
         Assert.Equal("850,530 KB", media.Properties["Report Data size"]);
         Assert.Equal("Hard disk", media.Properties[KnownPropertyKeys.DriveType]);
-        Assert.Equal(CatalogRecordContentsState.Incomplete, media.ContentsState);
+        Assert.Equal(CatalogItemContentsState.Incomplete, media.ContentsState);
         Assert.DoesNotContain(rows, row => row.Name.Contains("UNREGISTERED VERSION", StringComparison.OrdinalIgnoreCase));
 
         var folder = Assert.Single(rows, row => row.Name == "3D");
-        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Equal(CatalogItemKind.Folder, folder.Kind);
         Assert.Equal(media.Id, folder.ParentId);
         var file = Assert.Single(rows, row => row.Name == "prism_3d_0096.ply");
         Assert.Equal(1_287 * 1_024, file.Size);
@@ -98,12 +101,13 @@ public sealed class SmartCdCatalogProCsvTests
         using var stream = File.OpenRead(path);
         Assert.True(plugin.CanHandleContent(stream));
 
-        var result = plugin.ReadAsync(path);
-        var rows = await result.Records.ToListAsync();
-        Assert.Equal(new SmartCdCatalogProCsvImportSummary(2, 7, 3, 3, 4), result.Metadata["importSummary"]);
+        using var result = new InMemoryCatalogRepository();
+        await plugin.ReadAsync(path, result);
+        var rows = await result.Items.GetAll().ToListAsync();
+        Assert.Equal(new SmartCdCatalogProCsvImportSummary(2, 7, 3, 3, 4), result.Properties["importSummary"]);
         var firstDisk = Assert.Single(rows, row => row.Name == "Disque; A");
         Assert.Equal("Été", firstDisk.Properties[KnownPropertyKeys.VolumeLabel]);
-        var folder = Assert.Single(rows, row => row.Kind == CatalogRecordKind.Folder);
+        var folder = Assert.Single(rows, row => row.Kind == CatalogItemKind.Folder);
         Assert.Equal("Répertoire", folder.Name);
         Assert.Equal(firstDisk.Id, folder.ParentId);
         var file = Assert.Single(rows, row => row.ParentId == folder.Id);
@@ -123,7 +127,7 @@ public sealed class SmartCdCatalogProCsvTests
         using var stream = File.OpenRead(path);
         Assert.False(plugin.CanHandleContent(stream));
         await Assert.ThrowsAsync<SmartCdCatalogProInvalidCsvException>(
-            async () => await plugin.ReadAsync(path).Records.ToListAsync());
+            async () => await plugin.ReadAsync(path, new InMemoryCatalogRepository()));
     }
 
     private static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
