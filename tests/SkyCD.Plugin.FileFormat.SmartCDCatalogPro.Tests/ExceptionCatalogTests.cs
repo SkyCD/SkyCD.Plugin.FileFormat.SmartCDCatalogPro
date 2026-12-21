@@ -14,7 +14,7 @@ public sealed class ExceptionCatalogTests
     {
         Assert.Single(typeof(SmartCdCatalogProPlugin).GetConstructors());
         var registry = new RecordingTranslationService();
-        _ = new SmartCdCatalogProPlugin(TestTemporaryFiles.Instance, registry);
+        _ = new SmartCdCatalogProPlugin(registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
         var yaml = Assert.IsType<string>(catalog.GetCatalog(culture));
