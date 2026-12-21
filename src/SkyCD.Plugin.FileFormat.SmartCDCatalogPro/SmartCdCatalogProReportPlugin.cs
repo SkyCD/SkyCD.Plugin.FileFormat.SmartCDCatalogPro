@@ -1,5 +1,6 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -7,12 +8,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Import;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Detection;
+using SkyCD.SDK.FileFormats.Reading;
 
 namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 
-public sealed class SmartCdCatalogProReportPlugin : IFileReader, IContentAwareFileFormatCapability
+public sealed class SmartCdCatalogProReportPlugin : IFileReaderCapability, IContentAwareFileFormatCapability
 {
     public FileFormatDescriptor SupportedFormat => new(
         FormatId: "smart-cd-catalog-pro-csv",

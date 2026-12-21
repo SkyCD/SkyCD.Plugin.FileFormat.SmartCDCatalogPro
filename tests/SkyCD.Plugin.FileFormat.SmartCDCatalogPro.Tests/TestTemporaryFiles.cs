@@ -1,22 +1,22 @@
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 
-internal sealed class TestTemporaryFiles : IPluginTemporaryFileService
+internal sealed class TestTemporaryFiles : ITemporaryFileService
 {
     internal static TestTemporaryFiles Instance { get; } = new();
 
-    public IPluginTemporaryDirectoryLease CreateDirectory(string? parentDirectory = null) =>
+    public ITemporaryDirectoryLease CreateDirectory(string? parentDirectory = null) =>
         new DirectoryLease(Directory.CreateTempSubdirectory());
 
-    public IPluginTemporaryFileLease Create(string fileName) => throw new System.NotSupportedException();
+    public ITemporaryFileLease Create(string fileName) => throw new System.NotSupportedException();
 
-    public Task<IPluginTemporaryFileLease> CopyFromAsync(
+    public Task<ITemporaryFileLease> CopyFromAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default) =>
         throw new System.NotSupportedException();
 
-    private sealed class DirectoryLease(DirectoryInfo directory) : IPluginTemporaryDirectoryLease
+    private sealed class DirectoryLease(DirectoryInfo directory) : ITemporaryDirectoryLease
     {
         public string Path => directory.FullName;
 

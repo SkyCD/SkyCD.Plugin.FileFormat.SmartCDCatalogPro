@@ -1,7 +1,8 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 using Xunit;
 
@@ -89,7 +90,7 @@ public sealed class SmartCdCatalogProDetectionTests
     [Fact]
     public void PluginExposesOnlyAReader()
     {
-        Assert.IsAssignableFrom<IFileReader>(plugin);
-        Assert.IsNotAssignableFrom<IFileWriter>(plugin);
+        Assert.IsAssignableFrom<IFileReaderCapability>(plugin);
+        Assert.IsNotAssignableFrom<IFileWriterCapability>(plugin);
     }
 }

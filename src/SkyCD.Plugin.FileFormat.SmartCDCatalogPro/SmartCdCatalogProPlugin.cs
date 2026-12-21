@@ -1,13 +1,16 @@
 using System.Collections.Generic;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Runtime.CompilerServices;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Detection;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileSystem.Temporary;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Import;
@@ -21,14 +24,14 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 /// catalogs are renamed Jet 4 databases; content detection requires both the Jet
 /// signature and the expected application schema.
 /// </summary>
-public sealed class SmartCdCatalogProPlugin : IFileReader, IContentAwareFileFormatCapability
+public sealed class SmartCdCatalogProPlugin : IFileReaderCapability, IContentAwareFileFormatCapability
 {
     private const string DatabaseFileName = "catalog.scdc";
     private const long MaxDatabaseBytes = 2L * 1024 * 1024 * 1024;
 
-    private readonly IPluginTemporaryFileService temporaryFiles;
+    private readonly ITemporaryFileService temporaryFiles;
 
-    public SmartCdCatalogProPlugin(IPluginTemporaryFileService temporaryFiles, ITranslationService registry)
+    public SmartCdCatalogProPlugin(ITemporaryFileService temporaryFiles, ITranslationService registry)
     {
         this.temporaryFiles = temporaryFiles;
         ArgumentNullException.ThrowIfNull(registry);
@@ -128,7 +131,7 @@ public sealed class SmartCdCatalogProPlugin : IFileReader, IContentAwareFileForm
     }
 
     private static async Task CopyCatalogAsync(
-        Stream source, IPluginTemporaryDirectoryLease workspace, CancellationToken cancellationToken)
+        Stream source, ITemporaryDirectoryLease workspace, CancellationToken cancellationToken)
     {
         if (source.CanSeek && source.Length - source.Position > MaxDatabaseBytes)
         {
