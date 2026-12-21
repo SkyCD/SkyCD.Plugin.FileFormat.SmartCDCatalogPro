@@ -12,7 +12,7 @@ namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Tests;
 
 public sealed class SmartCdCatalogProGenuineFixtureTests
 {
-    private readonly SmartCdCatalogProPlugin plugin = new(TestTemporaryFiles.Instance, new RecordingTranslationService());
+    private readonly SmartCdCatalogProPlugin plugin = new(new RecordingTranslationService());
 
     [Theory]
     [InlineData("catalog.scdc", "catalog.scdc", true)]

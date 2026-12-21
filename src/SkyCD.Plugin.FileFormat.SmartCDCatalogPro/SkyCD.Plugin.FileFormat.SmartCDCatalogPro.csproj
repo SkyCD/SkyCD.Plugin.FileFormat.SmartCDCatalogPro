@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
+        <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.6.0]" PrivateAssets="all" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="JetDatabaseWriter" Version="2.0.0"/>
     </ItemGroup>
@@ -12,7 +13,7 @@
         <AssemblyTitle>Smart CD Catalog PRO Fileformats (readonly)</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.6</Version>
+        <Version>0.1.7</Version>
         <PackageId>SkyCD.Plugin.FileFormat.SmartCDCatalogPro</PackageId>
         <Description>Open Smart CD Catalog PRO catalogs (.scdc) and reports (.csv) in read-only mode.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>

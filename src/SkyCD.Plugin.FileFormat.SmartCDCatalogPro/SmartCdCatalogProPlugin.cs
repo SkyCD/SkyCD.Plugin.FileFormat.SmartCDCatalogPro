@@ -10,12 +10,14 @@ using System.Threading.Tasks;
 using SkyCD.SDK.FileFormats;
 using SkyCD.SDK.FileFormats.Detection;
 using SkyCD.SDK.FileFormats.Reading;
-using SkyCD.SDK.FileSystem.Temporary;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Import;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Parsing;
+
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
 namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 
@@ -29,11 +31,10 @@ public sealed class SmartCdCatalogProPlugin : IFileReaderCapability, IContentAwa
     private const string DatabaseFileName = "catalog.scdc";
     private const long MaxDatabaseBytes = 2L * 1024 * 1024 * 1024;
 
-    private readonly ITemporaryFileService temporaryFiles;
 
-    public SmartCdCatalogProPlugin(ITemporaryFileService temporaryFiles, ITranslationService registry)
+    public SmartCdCatalogProPlugin(ITranslationService registry)
     {
-        this.temporaryFiles = temporaryFiles;
+
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(SmartCdCatalogProPlugin).Assembly,
             "SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Translations."));
@@ -73,7 +74,7 @@ public sealed class SmartCdCatalogProPlugin : IFileReaderCapability, IContentAwa
                 return false;
             }
 
-            using var workspace = temporaryFiles.CreateDirectory();
+            using var workspace = FsDirectory.CreateTempDirectory("skycd-smartcdcatalogpro-");
             CopyCatalogAsync(stream, workspace, CancellationToken.None).GetAwaiter().GetResult();
             return SmartCdCatalogProReader.HasExpectedSchemaAsync(workspace.GetFilePath(DatabaseFileName), CancellationToken.None)
                 .GetAwaiter()
@@ -106,7 +107,7 @@ public sealed class SmartCdCatalogProPlugin : IFileReaderCapability, IContentAwa
         Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var workspace = temporaryFiles.CreateDirectory();
+        using var workspace = FsDirectory.CreateTempDirectory("skycd-smartcdcatalogpro-");
         await using (var source = File.OpenRead(path))
         {
             await CopyCatalogAsync(source, workspace, cancellationToken).ConfigureAwait(false);
@@ -131,7 +132,7 @@ public sealed class SmartCdCatalogProPlugin : IFileReaderCapability, IContentAwa
     }
 
     private static async Task CopyCatalogAsync(
-        Stream source, ITemporaryDirectoryLease workspace, CancellationToken cancellationToken)
+        Stream source, TemporaryDirectory workspace, CancellationToken cancellationToken)
     {
         if (source.CanSeek && source.Length - source.Position > MaxDatabaseBytes)
         {
