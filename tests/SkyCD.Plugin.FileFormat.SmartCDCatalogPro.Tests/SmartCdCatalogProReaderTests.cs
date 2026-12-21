@@ -1,14 +1,14 @@
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Items;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
+
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro;
 using Xunit;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;

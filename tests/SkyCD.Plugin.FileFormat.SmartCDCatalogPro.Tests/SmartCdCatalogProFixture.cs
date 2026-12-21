@@ -1,6 +1,6 @@
 using SkyCD.Testing;
 using System.Linq;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using JetDatabaseWriter;
 using JetDatabaseWriter.Enums;
 using JetDatabaseWriter.Models;
-using SkyCD.SDK.Capabilities.FileFormats;
+
 using SkyCD.TestSupport;
 
 namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Tests;

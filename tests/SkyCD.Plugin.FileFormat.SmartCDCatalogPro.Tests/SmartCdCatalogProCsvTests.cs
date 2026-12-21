@@ -1,14 +1,14 @@
 using SkyCD.Testing;
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Exceptions;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.TestSupport;
 using Xunit;
 

@@ -1,12 +1,12 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
 using SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 
 namespace SkyCD.Plugin.FileFormat.SmartCDCatalogPro.Import;
 
@@ -98,7 +98,7 @@ internal static class SmartCdCatalogProCsvHierarchy
                 ContentsState = disk.Rows.Count == imported.Count
                     ? CatalogItemContentsState.Known
                     : CatalogItemContentsState.Incomplete,
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
             };
 
             var childCounts = imported.Values.GroupBy(entry => entry.Record.ParentId!)
@@ -152,7 +152,7 @@ internal static class SmartCdCatalogProCsvHierarchy
         {
             ParentId = parentId,
             Size = kind == CatalogItemKind.File ? size.GetValueOrDefault() : 0,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
         };
     }
 

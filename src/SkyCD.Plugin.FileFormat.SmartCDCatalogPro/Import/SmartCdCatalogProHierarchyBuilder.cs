@@ -1,7 +1,7 @@
 using System.IO;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Items;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -389,7 +389,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
 
         return new CatalogItem(MediaNodeId(cdId), name, CatalogItemKind.Media)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
         };
     }
 
@@ -453,7 +453,7 @@ internal static class SmartCdCatalogProHierarchyBuilder
             ParentId = parentId,
             ChildrenCount = childCount,
             Size = size,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
         };
     }
 
